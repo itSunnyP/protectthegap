@@ -28,15 +28,17 @@ const DATA = {
     { id: 'parents', name: 'ให้พ่อแม่', icon: 'hand-heart', price: 3000 },
   ],
 
-  // ค่าขนส่ง = ความเสี่ยง (บิลก้อนเมื่อเกิดเรื่อง) คิดเป็นค่ารักษาที่ รพ.เอกชน
-  // often = เกิดบ่อย (ใช้จัดลำดับในหน้าสรุป) TODO แหล่งอ้างอิง: ยังไม่พบอัตราการเกิดแยกตามอายุ
+  // ค่าขนส่ง = สถานการณ์สมมติ (บิลก้อนเมื่อเกิดเรื่อง) คิดเป็นค่ารักษาที่ รพ.เอกชน แต่ละการ์ดเป็นคนละสถานการณ์
+  // ไม่มีข้อมูลความถี่ของกลุ่มเป้าหมาย จึงไม่จัดลำดับว่าเรื่องไหนเกิดบ่อย
   risks: [
     // ค่าเฉลี่ยผู้ป่วยในต่อครั้งที่ รพ.เอกชน 54,936 บาท (สสช. ปี 2563): https://www.thecoverage.info/news/content/2699
-    { id: 'ipd', name: 'ป่วยนอนโรงพยาบาล', icon: 'hospital', cost: 55000, desc: 'เช่น ไข้เลือดออก ไส้ติ่งอักเสบ นอน รพ.เอกชน (ค่าเฉลี่ยต่อครั้งของ รพ.เอกชน)', often: true },
-    { id: 'accident', name: 'อุบัติเหตุ', icon: 'bone', cost: 60000, desc: 'เช่น มอไซค์ล้ม กระดูกหัก ต้องผ่าตัด', often: true }, // TODO แหล่งอ้างอิง: ประมาณการ ยังไม่พบค่าเฉลี่ยที่เป็นทางการ
-    { id: 'ci', name: 'โรคร้ายแรง', icon: 'ribbon', cost: 1000000, desc: 'เช่น มะเร็ง ต้องรักษาต่อเนื่องหลายปี', often: false },
+    { id: 'ipd', name: 'ป่วยนอนโรงพยาบาล', icon: 'hospital', cost: 55000, desc: 'เช่น ไข้เลือดออก ไส้ติ่งอักเสบ นอน รพ.เอกชน (ค่าเฉลี่ยต่อครั้งของ รพ.เอกชน ปี 2563)' },
+    // homeName/homeDesc = เมื่อผู้เล่นสลับเป็น "ล้มที่บ้าน" (พ.ร.บ.รถใช้ไม่ได้)
+    { id: 'accident', name: 'มอเตอร์ไซค์ล้ม ต้องผ่าตัด', homeName: 'ล้มที่บ้าน ต้องผ่าตัด', icon: 'bone', cost: 60000,
+      desc: 'ขี่มอเตอร์ไซค์ล้มเอง กระดูกหัก ต้องผ่าตัดใส่เหล็ก', homeDesc: 'ลื่นล้มในห้องน้ำ กระดูกหัก ต้องผ่าตัดใส่เหล็ก' }, // TODO แหล่งอ้างอิง: ประมาณการ ยังไม่พบค่าเฉลี่ยที่เป็นทางการ
+    { id: 'ci', name: 'โรคร้ายแรง', icon: 'ribbon', cost: 1000000, desc: 'เช่น มะเร็ง ต้องรักษาต่อเนื่องหลายปี' },
     // ค่ารักษามะเร็ง "เริ่มหลักแสน อาจถึงหลายล้านบาทต่อราย": https://www.chubb.com/th-th/articles/personal/cost-of-cancer-treatment.html
-    { id: 'income', name: 'ขาดรายได้', icon: 'trending-down', cost: { salaryMonths: 12 }, desc: 'ป่วยหนักหรือบาดเจ็บ ต้องหยุดงาน 1 ปี รายได้หายไปทั้งก้อน (คิด 12 เท่าของเงินเดือน)', often: false },
+    { id: 'income', name: 'ขาดรายได้', icon: 'trending-down', cost: { salaryMonths: 12 }, desc: 'ป่วยหนักหรือบาดเจ็บ ต้องหยุดงาน 1 ปี รายได้หายไปทั้งก้อน (คิด 12 เท่าของเงินเดือน)' },
   ],
 
   // ส่วนลด = สิ่งที่ช่วยจ่ายค่าขนส่ง  kind: rights | company | insurance
@@ -50,21 +52,23 @@ const DATA = {
     // law = ได้ตามกฎหมาย ไม่ต้องซื้อ ใช้ก่อนโค้ดอื่น
     // พ.ร.บ.รถ จ่ายค่ารักษาเบื้องต้นไม่เกิน 30,000 บาท ไม่ต้องรอพิสูจน์ถูกผิด (ถ้าไม่ใช่ฝ่ายผิด ได้ถึง 80,000):
     //   https://www.bangkokhospital.com/th/phuket/visit/compulsory-motor-insurance-bpk
-    { id: 'prb', kind: 'law', name: 'พ.ร.บ.รถ (ถ้าเป็นอุบัติเหตุจากรถ)', icon: 'id-card', premium: 0,
-      covers: { accident: 30000 } },
+    { id: 'prb', kind: 'law', road: true, name: 'พ.ร.บ.รถ', icon: 'id-card', premium: 0,
+      covers: { accident: 30000 }, notes: { accident: 'ค่ารักษาเบื้องต้นไม่เกิน 30,000 ไม่ต้องรอพิสูจน์ถูกผิด' } },
     // ลาป่วยได้ค่าจ้างไม่เกิน 30 วันทำงานต่อปี (พ.ร.บ.คุ้มครองแรงงาน ม.32, ม.57) ประกันสังคมจ่ายต่อหลังจากนั้น
     //   https://www.thaipost.net/public-relations-news/241238/
     { id: 'sickpay', kind: 'law', rights: 'sso', employer: true, name: 'ค่าจ้างวันลาป่วย 30 วัน (นายจ้างจ่าย)', icon: 'building-2', premium: 0,
-      covers: { income: { salaryMonths: 1 } } },
+      covers: { income: { salaryMonths: 1 } }, notes: { income: 'พ.ร.บ.คุ้มครองแรงงาน ลาป่วยได้ค่าจ้างไม่เกิน 30 วัน/ปี' } },
     { id: 'sso', kind: 'rights', name: 'ประกันสังคม ม.33', icon: 'id-card', premium: 0,
       covers: { ipd: 'full', accident: 'full', ci: 'full', income: { wagePct: 0.5, wageCap: 17500, months: 6 } },
       // รักษามะเร็งตามแนวทาง (Protocol) ฟรี แต่ยานอกบัญชียาหลักต้องจ่ายเอง: https://www.thairath.co.th/news/local/bangkok/2925901
-      notes: { ci: 'ยานอกบัญชียาหลักต้องจ่ายเอง' } },
+      notes: { ci: 'รักษาตามแนวทางฟรี แต่ยานอกบัญชียาหลักต้องจ่ายเอง', income: '50% ของค่าจ้าง (เพดาน 17,500) ไม่เกิน 180 วัน/ปี · กฎปี 2569' } },
     // บัตรทองรักษามะเร็งฟรีที่หน่วยบริการที่มีศักยภาพ: https://www.pptvhd36.com/health/news/3095
     { id: 'gold', kind: 'rights', name: 'บัตรทอง', icon: 'id-card', premium: 0,
-      covers: { ipd: 'full', accident: 'full', ci: 'full' }, notes: { ci: 'ยานอกบัญชียาหลักต้องจ่ายเอง' } },
+      covers: { ipd: 'full', accident: 'full', ci: 'full' }, notes: { ci: 'รักษาตามแนวทางฟรี แต่ยานอกบัญชียาหลักต้องจ่ายเอง' } },
+    // "มี แต่ไม่รู้วงเงิน" ไม่หักให้ (ไม่อยากให้ผู้เล่นจำตัวเลขสมมติเป็นสิทธิจริง) แสดง covers นี้เป็นตัวอย่างเทียบสองกรณีแทน
+    // "รู้วงเงิน" ใช้วงเงินที่ผู้เล่นกรอกแทนทั้ง 2 ช่อง
     { id: 'company', kind: 'company', name: 'สวัสดิการบริษัท', icon: 'building-2', premium: 0,
-      covers: { ipd: 20000, accident: 20000 } }, // TODO แหล่งอ้างอิง; ค่า "มี แต่ไม่รู้วงเงิน"; ถ้าผู้ใช้กรอกวงเงินเอง จะใช้วงเงินนั้นแทนทั้ง 2 ช่อง
+      covers: { ipd: 20000, accident: 20000 } }, // TODO แหล่งอ้างอิง: ตัวอย่างวงเงิน
     { id: 'health', kind: 'insurance', name: 'ประกันสุขภาพ', icon: 'heart-pulse', premium: 1300,
       covers: { ipd: 1000000, accident: 1000000, ci: 1000000 } }, // เหมาจ่ายผู้ป่วยในจ่ายค่ารักษามะเร็งด้วย; เหมาจ่าย 1 ล้าน อายุ 21–25 ปีละ 13,700–17,200 บาท: https://aiaproduct.com/aia-health-happy/
     { id: 'pa', kind: 'insurance', name: 'ประกันอุบัติเหตุ (PA)', icon: 'bandage', premium: 320,
