@@ -15,7 +15,6 @@ const S = {
 
 const baht = n => (n < 0 ? '−฿' : '฿') + Math.round(Math.abs(n)).toLocaleString('th-TH');
 const ico = n => `<svg class="i" aria-hidden="true"><use href="#i-${n}"/></svg>`;
-const months = n => (n / S.salary).toLocaleString('th-TH', { maximumFractionDigits: 1 });
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmtMonths = n => n.toLocaleString('th-TH', { maximumFractionDigits: 1 });
 // จำนวนเงินเป็นตัวเลข, { salaryMonths } หรือ { wagePct, wageCap, months } (ดู data.js)
@@ -123,7 +122,7 @@ function render() {
   if (S.screen !== 'profile') {
     const c = calc(S);
     document.getElementById('status').textContent =
-      `งบคงเหลือ ${baht(c.budgetLeft)}` + (S.screen === 'checkout' ? ` · สถานการณ์ที่ยังต้องรับผิดชอบเอง ${c.risks.filter(r => r.gap > 0).length} เรื่อง` : '');
+      `งบคงเหลือ ${baht(c.budgetLeft)}` + (S.screen === 'checkout' ? ` · จ่ายเองรวม ถ้าเกิดทุกเรื่อง ${baht(c.risks.reduce((t, r) => t + r.gap, 0))}` : '');
   }
 }
 
@@ -158,7 +157,6 @@ function profileView() {
       <div class="choices">${radio('rights', 'sso', 'ประกันสังคม ม.33')}${radio('rights', 'gold', 'บัตรทอง')}${radio('rights', 'unsure', 'ไม่แน่ใจ')}</div>
       <label>ถ้าป่วยหนักแต่ไม่ฉุกเฉิน คุณจะไปรักษาที่ไหน</label>
       <div class="choices">${radio('hospital', 'rights', 'รพ.ตามสิทธิ')}${radio('hospital', 'private', 'รพ.นอกสิทธิ')}</div>
-      <p class="hint" style="margin:6px 0 0">รพ.ตามสิทธิอาจเป็น รพ.เอกชนก็ได้ เช็กได้ในบัตรหรือแอปของสิทธิคุณ</p>
       <label>สวัสดิการค่ารักษาจากบริษัท</label>
       <div class="choices">${radio('company', 'none', 'ไม่มี')}${radio('company', 'basic', 'มี แต่ไม่รู้วงเงิน')}${radio('company', 'custom', 'รู้วงเงิน')}${radio('company', 'unsure', 'ไม่แน่ใจว่ามี')}</div>
       <div id="customBox" ${S.company === 'custom' ? '' : 'hidden'}>
@@ -210,10 +208,10 @@ function budgetBar(c) {
 }
 
 function gapBar(c) {
-  const n = c.risks.filter(r => r.gap > 0).length;
-  return `<div class="bar ${n ? 'bad' : ''}">
-    <div class="lbl"><span>${ico('heart-crack')}สถานการณ์ที่ยังต้องรับผิดชอบเอง</span><b class="money">${n}/${c.risks.length} เรื่อง</b></div>
-    <div class="track"><div class="fill" style="width:${(n / c.risks.length) * 100}%"></div></div></div>`;
+  const gap = c.risks.reduce((t, r) => t + r.gap, 0), cost = c.risks.reduce((t, r) => t + r.cost, 0);
+  return `<div class="bar ${gap ? 'bad' : ''}">
+    <div class="lbl"><span>${ico('heart-crack')}จ่ายเองรวม ถ้าเกิดทุกเรื่อง</span><b class="money">${baht(gap)}</b></div>
+    <div class="track"><div class="fill" style="width:${cost ? (gap / cost) * 100 : 0}%"></div></div></div>`;
 }
 
 function checkoutView() {
@@ -239,7 +237,10 @@ function checkoutView() {
   <section>
     <h2>${ico('heart-crack')}ค่าความเสี่ยงที่ first jobber อาจเจอ</h2>
     ${scenarioNote()}
-    <p class="hint">แต่ละการ์ดเป็นคนละสถานการณ์ ไม่ต้องนำมาบวกกัน แตะ "เกิดอะไรขึ้น" เพื่อดูตัวอย่าง</p>
+    ${S.rights === 'sso' || S.rights === 'gold' ? `<p class="hint" style="margin-bottom:6px">ลองเปลี่ยนสถานการณ์: ถ้าป่วยแล้วไปรักษาที่</p>
+    <div class="seg">${[['rights', 'รพ.ตามสิทธิ'], ['private', 'รพ.นอกสิทธิ']].map(([v, t]) =>
+      `<button class="${S.hospital === v ? 'on' : ''}" aria-pressed="${S.hospital === v}" data-hospital="${v}">${t}</button>`).join('')}</div>` : ''}
+    <p class="hint">แตะ "เกิดอะไรขึ้น" เพื่อดูตัวอย่าง</p>
     ${c.risks.map(r => {
       const u = unknownCo(r);
       return `
@@ -291,6 +292,7 @@ function checkoutView() {
     <div class="row"><span class="grow">ค่าสินค้า</span><span class="money">${baht(c.cartTotal)}</span></div>
     <div class="row"><span class="grow">เบี้ยประกันที่ลองเพิ่ม</span><span class="money">${baht(c.premiums)}</span></div>
     <div class="row"><span class="grow"><b>ยอดรวมต่อเดือน</b></span><b class="money">${baht(c.spend)}</b></div>
+    ${sourcesBtn}
   </section>
 
   <div class="bottom"><div class="inner">
@@ -298,6 +300,20 @@ function checkoutView() {
     <button class="btn" data-confirm>ดูผลจำลอง</button>
   </div></div>`;
 }
+
+const sourcesBtn = '<button type="button" class="btn ghost" data-sources>ที่มาของตัวเลข</button>';
+function showSources() {
+  const dlg = document.getElementById('sources');
+  dlg.innerHTML = `
+   <div class="sum-body">
+    <h2 id="srcTitle">ที่มาของตัวเลข</h2>
+    <ul class="src">${DATA.sources.map(x => `<li><b>${x.label}</b><small>${x.detail}</small>
+      ${x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(new URL(x.url).hostname.replace('www.', ''))}</a>` : '<span class="muted">ไม่มีแหล่งอ้างอิง</span>'}</li>`).join('')}</ul>
+   </div>
+   <div class="sum-foot"><button class="btn" data-close>ปิด</button></div>`;
+  dlg.showModal();
+}
+document.getElementById('sources').addEventListener('click', e => { if (e.target.closest('[data-close]')) e.currentTarget.close(); });
 
 const scenarioNote = () => `<p class="scenario">${ico('info')}<span><b>สถานการณ์สมมติ</b> ค่ารักษาและเบี้ยประกันเป็นตัวอย่างที่ทีมตั้งเพื่อการเรียนรู้${DATA.isTestData ? ' (ยังเป็นตัวเลขทดสอบ)' : ''} ส่วนสิทธิประกันสังคม บัตรทอง และ พ.ร.บ. อ้างอิงกฎที่ใช้อยู่ ณ ปี 2569</span></p>`;
 
@@ -330,6 +346,7 @@ function showSummary(view = 'base') {
     ${base.spend ? `<p>ถ้ารายได้หาย เงินเก็บของคุณจะพอช่วยคุณได้ <b class="money ${sm < 3 ? 'red' : 'green'}">${fmtMonths(sm)} เดือน</b></p>` : ''}
     ${DATA.forms.post ? `<a class="btn ghost" href="${esc(DATA.forms.post)}" target="_blank" rel="noopener">ตอบแบบสอบถามหลังเล่น (1 นาที)</a>` : ''}
     ${scenarioNote()}
+    ${sourcesBtn}
     <p class="muted">เพื่อการศึกษาเท่านั้น ไม่ใช่คำแนะนำให้ซื้อผลิตภัณฑ์ใด</p>
    </div>
    <div class="sum-foot">
@@ -375,6 +392,7 @@ app.addEventListener('click', e => {
     render();
   } else if (d.remove) { S.cart.splice(d.remove, 1); render(); }
   else if ('quit' in d) { S.quit = !S.quit; render(); }
+  else if (d.hospital) { S.hospital = d.hospital; render(); }
   else if ('accident' in d) { S.accident = S.accident === 'home' ? 'road' : 'home'; render(); }
   else if ('persona' in d) {
     const p = DATA.persona;
@@ -383,10 +401,12 @@ app.addEventListener('click', e => {
   }
   else if (d.ins) { S.ins.has(d.ins) ? S.ins.delete(d.ins) : S.ins.add(d.ins); render(); }
   else if ('confirm' in d) showSummary();
+  else if ('sources' in d) showSources();
 });
 
 document.getElementById('summary').addEventListener('click', e => {
   if (e.target.closest('[data-close]')) e.currentTarget.close();
+  if (e.target.closest('[data-sources]')) showSources();
   const v = e.target.closest('[data-view]');
   if (v) showSummary(v.dataset.view);
   if (e.target.closest('[data-restart]')) {

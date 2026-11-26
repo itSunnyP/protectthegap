@@ -9,6 +9,26 @@ const DATA = {
   // ลิงก์ Google Form วัดผลก่อน/หลังเล่น เว้นว่างไว้ = ไม่แสดงลิงก์
   forms: { pre: '', post: '' },
 
+  // ที่มาของตัวเลข แสดงในปุ่ม "ที่มาของตัวเลข" (url ว่าง = ตัวเลขสมมติของทีม)
+  sources: [
+    { label: 'ค่ารักษาป่วยนอน รพ. ฿55,000', detail: 'ค่าเฉลี่ยผู้ป่วยในต่อครั้งที่ รพ.เอกชน 54,936 บาท (สสช. ปี 2563)', url: 'https://www.thecoverage.info/news/content/2699' },
+    { label: 'ค่ารักษาอุบัติเหตุ ฿60,000', detail: 'ตัวเลขสมมติของทีม ยังไม่พบค่าเฉลี่ยที่เป็นทางการ', url: '' },
+    { label: 'ค่ารักษาโรคร้ายแรง ฿1,000,000', detail: 'ค่ารักษามะเร็งเริ่มหลักแสน อาจถึงหลายล้านบาทต่อราย', url: 'https://www.chubb.com/th-th/articles/personal/cost-of-cancer-treatment.html' },
+    { label: 'ประกันสังคม: รักษาฟรีที่ รพ.ตามสิทธิ', detail: 'รักษามะเร็งตามแนวทาง (Protocol) ไม่มีค่าใช้จ่าย', url: 'https://www.pptvhd36.com/health/news/4318' },
+    { label: 'ยานอกบัญชียาหลักต้องจ่ายเอง', detail: 'กรณีผู้ป่วยประกันสังคมที่ใช้ยานอกบัญชี', url: 'https://www.thairath.co.th/news/local/bangkok/2925901' },
+    { label: 'บัตรทอง: รักษามะเร็งฟรี', detail: 'รักษาได้ที่หน่วยบริการที่มีศักยภาพทั่วประเทศ', url: 'https://www.pptvhd36.com/health/news/3095' },
+    { label: 'ประกันสังคม ขาดรายได้ 50% ไม่เกิน 180 วัน/ปี', detail: 'สำนักงานประกันสังคม กรณีเจ็บป่วย', url: 'https://www.sso.go.th/wpr/phrae/service/%E0%B8%81%E0%B8%AD%E0%B8%87%E0%B8%97%E0%B8%B8%E0%B8%99%E0%B8%9B%E0%B8%A3%E0%B8%B0%E0%B8%81%E0%B8%B1%E0%B8%99%E0%B8%AA%E0%B8%B1%E0%B8%87%E0%B8%84%E0%B8%A1_detail_detail_56_125_690/605_605' },
+    { label: 'เพดานค่าจ้างประกันสังคม ฿17,500', detail: 'กฎกระทรวง มีผล 1 ม.ค. 2569', url: 'https://www.prachachat.net/sd-plus/sdplus-hr/news-1936370' },
+    { label: 'ค่าจ้างวันลาป่วย 30 วัน', detail: 'พ.ร.บ.คุ้มครองแรงงาน นายจ้างจ่ายก่อน ประกันสังคมจ่ายต่อ', url: 'https://www.thaipost.net/public-relations-news/241238/' },
+    { label: 'พ.ร.บ.รถ ฿30,000', detail: 'ค่ารักษาเบื้องต้น ไม่ต้องรอพิสูจน์ถูกผิด', url: 'https://www.bangkokhospital.com/th/phuket/visit/compulsory-motor-insurance-bpk' },
+    { label: 'ลาออกแล้วประกันสังคมคุ้มครองต่อ 6 เดือน', detail: 'หลังจากนั้นสมัคร ม.39 เพื่อรักษาสิทธิ', url: 'https://www.bangkokbiznews.com/finance/investment/1052750' },
+    { label: 'สวัสดิการบริษัทตัวอย่าง ฿20,000', detail: 'ตัวเลขสมมติของทีม ใช้เทียบกรณีไม่รู้วงเงิน', url: '' },
+    { label: 'เบี้ยประกันสุขภาพ ฿1,300/เดือน', detail: 'เหมาจ่าย 1 ล้าน อายุ 21–25 ปี ปีละ 13,700–17,200 บาท', url: 'https://aiaproduct.com/aia-health-happy/' },
+    { label: 'เบี้ยประกันอุบัติเหตุ ฿320/เดือน', detail: 'ค่ารักษา 100,000 บาทต่อครั้ง ปีละ 3,790 บาท', url: 'https://www.kasikornbank.com/th/personal/insure/non-life/pages/pa.aspx' },
+    { label: 'เบี้ยประกันโรคร้ายแรง ฿670/เดือน', detail: 'เบี้ยเริ่มต้นของแผนที่พบ', url: 'https://www.kasikornbank.com/th/personal/Insure/life/Pages/cicashback.aspx' },
+    { label: 'เบี้ยประกันชดเชยรายได้ ฿400/เดือน', detail: 'ตัวเลขสมมติของทีม', url: '' },
+  ],
+
   // ปุ่ม "ลองด้วยข้อมูลตัวอย่าง" (ร่าง ให้ตรงกับ Persona ในเดค) cart = id ของ products
   persona: { salary: 20000, rights: 'sso', hospital: 'private', company: 'basic', companyAmount: 0, savings: 8000,
     cart: ['condo', 'food', 'travel', 'cafe'] },
