@@ -240,29 +240,34 @@ function checkoutView() {
   </div></div>`;
 }
 
-function showSummary() {
-  const c = calc(S);
+// mode 'none' = ไม่มีความคุ้มครองเลย (ไม่มีประกันสังคม บริษัท และโค้ดประกัน) ไว้เทียบกับแบบที่เลือก
+function showSummary(mode = 'mine') {
+  const none = mode === 'none';
+  const st = none ? { ...S, sso: false, company: 'none', ins: new Set() } : S;
+  const c = calc(st);
   const worst = [...c.risks].sort((a, b) => b.gap - a.gap)[0];
   const priciest = [...S.cart].sort((a, b) => b.price - a.price)[0];
   const tips = [];
+  if (none) tips.push(`แบบที่คุณเลือกช่วยให้ gap น้อยกว่านี้ ${baht(c.totalGap - calc(S).totalGap)}`);
   if (c.budgetLeft < 0) tips.push(`ใช้เกินเงินเดือน ${baht(-c.budgetLeft)}` + (priciest ? ` ลองตัด "${esc(priciest.name)}" ออกดูไหม` : ''));
   if (worst.gap > 0) tips.push(`ถ้าเกิด "${worst.name}" คุณต้องจ่ายเอง ${baht(worst.gap)} เท่ากับเงินเดือน ${months(worst.gap)} เดือน`);
-  if (c.budgetLeft >= 0 && worst.gap > 0) tips.push(`ยังมีงบเหลือ ${baht(c.budgetLeft)}/เดือน ลองดูว่าโค้ดประกันตัวไหนช่วยลด gap ได้`);
+  if (!none && c.budgetLeft >= 0 && worst.gap > 0) tips.push(`ยังมีงบเหลือ ${baht(c.budgetLeft)}/เดือน ลองดูว่าโค้ดประกันตัวไหนช่วยลด gap ได้`);
   if (c.budgetLeft >= 0 && c.totalGap === 0) tips.push('ครอบคลุมครบและไม่เกินงบ แต่ชีวิตจริงยังควรมีเงินสำรองฉุกเฉิน 3–6 เดือน');
   tips.push('ไม่จำเป็นต้องอุด gap ให้เป็น 0 ทุกช่อง ให้เริ่มจากความเสี่ยงที่เกิดบ่อยและบิลแพงก่อน');
   const dlg = document.getElementById('summary');
   dlg.innerHTML = `
    <div class="sum-body">
-    <h2 id="sumTitle">สรุปคำสั่งซื้อ</h2>
+    <h2 id="sumTitle">${none ? 'ถ้าไม่มีประกันอะไรเลย' : 'สรุปคำสั่งซื้อ'}</h2>
     <p>gap ที่ต้องจ่าย</p>
     <div class="big money ${c.totalGap > 0 ? 'red' : 'green'}">${baht(c.totalGap)}</div>
     ${c.totalGap > 0 ? `<p class="muted">= เงินเดือนคุณ ${months(c.totalGap)} เดือน</p>` : ''}
     <div class="sum-break">
       <div class="row"><span class="grow">ค่าความเสี่ยง ถ้าเกิดครบทุกเรื่อง</span><span class="money">${baht(c.totalRisk)}</span></div>
-      ${activeDiscounts(S).map(d => `<div class="row cut"><span class="grow">${ico('ticket')}${d.name}${d.premium ? `<small>ค่าโค้ด ${baht(d.premium)}/เดือน</small>` : '<small>ฟรี</small>'}</span><span class="money">−${baht(saved(c, d.id))}</span></div>`).join('')}
+      ${activeDiscounts(st).map(d => `<div class="row cut"><span class="grow">${ico('ticket')}${d.name}${d.premium ? `<small>ค่าโค้ด ${baht(d.premium)}/เดือน</small>` : '<small>ฟรี</small>'}</span><span class="money">−${baht(saved(c, d.id))}</span></div>`).join('')}
       <div class="row total"><span class="grow">ช่วยลดไปทั้งหมด</span><span class="money">−${baht(c.totalRisk - c.totalGap)}</span></div>
     </div>
     <p>งบคงเหลือต่อเดือน <b class="money ${c.budgetLeft < 0 ? 'red' : 'green'}">${baht(c.budgetLeft)}</b></p>
+    <button class="btn ghost sum-toggle" data-scenario="${none ? 'mine' : 'none'}">${none ? 'กลับไปดูแบบที่คุณเลือก' : 'เปรียบเทียบ ถ้าไม่มีประกันอะไรเลย'}</button>
     <ul>${tips.map(t => `<li>${t}</li>`).join('')}</ul>
     <p class="muted">เพื่อการศึกษาเท่านั้น ไม่ใช่คำแนะนำให้ซื้อผลิตภัณฑ์ใด${DATA.isTestData ? ' · ตัวเลขทดสอบ' : ''}</p>
    </div>
@@ -270,7 +275,11 @@ function showSummary() {
     <button class="btn" data-close>กลับไปปรับตะกร้า</button>
     <button class="btn ghost" data-restart>ลองเล่นใหม่</button>
    </div>`;
-  dlg.showModal();
+  dlg.classList.toggle('none', none);
+  if (!dlg.open) dlg.showModal();
+  dlg.querySelector('.sum-body').scrollTop = 0;
+  if (mode !== 'mine' || dlg.dataset.mode) dlg.querySelector('[data-scenario]').focus();
+  dlg.dataset.mode = mode;
 }
 
 app.addEventListener('submit', e => {
@@ -305,11 +314,13 @@ app.addEventListener('click', e => {
     render();
   } else if (d.remove) { S.cart.splice(d.remove, 1); render(); }
   else if (d.ins) { S.ins.has(d.ins) ? S.ins.delete(d.ins) : S.ins.add(d.ins); render(); }
-  else if ('confirm' in d) showSummary();
+  else if ('confirm' in d) { delete document.getElementById('summary').dataset.mode; showSummary(); }
 });
 
 document.getElementById('summary').addEventListener('click', e => {
   if (e.target.closest('[data-close]')) e.currentTarget.close();
+  const sc = e.target.closest('[data-scenario]');
+  if (sc) showSummary(sc.dataset.scenario);
   if (e.target.closest('[data-restart]')) {
     e.currentTarget.close();
     Object.assign(S, { salary: 20000, sso: true, company: 'basic', companyAmount: 30000, cart: [], ins: new Set() });
