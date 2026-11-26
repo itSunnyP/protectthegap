@@ -91,8 +91,16 @@
   .risk-total { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; padding:12px 14px; margin-bottom:12px; border-radius:8px; background:var(--red-tint); font-weight:600; }
   .risk-total small { display:block; font-size:13px; font-weight:400; color:var(--muted); }
   .risk-total b { font-size:20px; color:var(--red); }
-  dialog { border:0; border-radius:12px; max-width:440px; width:calc(100% - 32px); padding:24px 20px 20px; color:var(--text); box-shadow:0 12px 40px rgba(29,35,39,.25); }
-  dialog::backdrop { background:rgba(29,35,39,.45); }
+  /* สรุปคำสั่งซื้อ: เต็มจอ ปุ่มติดด้านล่าง */
+  dialog { border:0; margin:0 auto; padding:0; width:100%; max-width:480px; height:100dvh; max-height:none; color:var(--text); background:#fff; }
+  dialog[open] { display:flex; flex-direction:column; }
+  dialog::backdrop { background:var(--bg); }
+  .sum-body { flex:1; overflow-y:auto; padding:28px 20px 16px; }
+  .sum-foot { padding:10px 16px calc(12px + env(safe-area-inset-bottom)); box-shadow:0 -4px 16px rgba(29,35,39,.08); }
+  .sum-foot .btn { margin-top:0; }
+  .sum-foot .btn + .btn { margin-top:8px; }
+  .btn.ghost { background:#fff; color:var(--main-dark); border:1px solid var(--main); }
+  .btn.ghost:hover { background:var(--tint); }
   dialog h2 { font-size:22px; margin-bottom:12px; }
   dialog ul { padding-left:20px; }
   dialog li { margin-bottom:6px; }
@@ -100,6 +108,17 @@
   .big { font-size:34px; line-height:1.2; font-weight:700; letter-spacing:-.02em; margin-bottom:4px; }
   .red { color:var(--red); } .green { color:var(--main-dark); }
   .muted { color:var(--muted); font-size:13px; }
+  /* หน้าก่อนเข้า app: สีพื้นเรียบ เกริ่นสั้น ปุ่มเริ่ม */
+  main:has(.intro) { padding-bottom:0; background:var(--main); }
+  .intro { min-height:100dvh; display:flex; flex-direction:column; background:var(--main); color:#fff; padding:24px 24px calc(20px + env(safe-area-inset-bottom)); }
+  .intro-body { flex:1; display:flex; flex-direction:column; justify-content:center; }
+  .intro-brand { display:flex; align-items:center; gap:8px; font-size:17px; font-weight:700; margin:0 0 20px; }
+  .intro h1 { font-size:30px; line-height:1.3; font-weight:700; letter-spacing:-.01em; margin:0 0 14px; text-wrap:balance; }
+  .intro-body > p:last-child { font-size:16px; margin:0; max-width:32em; }
+  .intro .btn { background:#fff; color:var(--main-dark); }
+  .intro .btn:hover { background:var(--tint); }
+  .intro .btn:focus-visible { outline-color:#fff; }
+  .intro-foot p { text-align:center; font-size:13px; margin:10px 0 0; }
   .sr-only { position:absolute; top:0; margin:0; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
 </style>
 </head>

@@ -1,5 +1,5 @@
 const S = {
-  screen: 'profile',
+  screen: 'intro',
   salary: 20000,
   sso: true,
   company: 'basic', // none | basic | custom
@@ -77,7 +77,7 @@ function focusKey(el) {
 
 function render() {
   const key = focusKey(document.activeElement), y = scrollY;
-  app.innerHTML = { profile: profileView, shop: shopView, checkout: checkoutView }[S.screen]();
+  app.innerHTML = { intro: introView, profile: profileView, shop: shopView, checkout: checkoutView }[S.screen]();
   scrollTo(0, y);
   if (key) app.querySelector(key)?.focus({ preventScroll: true });
   // live region อยู่นอก #app จึงไม่โดนแทนที่ ประกาศงบ/gap เมื่อเปลี่ยน
@@ -86,6 +86,21 @@ function render() {
     document.getElementById('status').textContent =
       `งบคงเหลือ ${baht(c.budgetLeft)}` + (S.screen === 'checkout' ? ` · gap ที่ต้องจ่าย ${baht(c.totalGap)}` : '');
   }
+}
+
+function introView() {
+  return `
+  <div class="intro">
+    <div class="intro-body">
+      <p class="intro-brand">${ico('shopping-bag')}ProtectTheGap</p>
+      <h1>ถ้าพรุ่งนี้ป่วยหรือเกิดอุบัติเหตุ คุณจ่ายไหวไหม?</h1>
+      <p>ทดลองใช้เงินเดือนแล้วดูว่าประกันสังคมกับสวัสดิการบริษัทช่วยได้แค่ไหน ส่วนที่เหลือคุณต้องจ่ายเองเท่าไหร่</p>
+    </div>
+    <div class="intro-foot">
+      <button class="btn" data-go="profile">เริ่มเลย</button>
+      <p>ใช้เวลา 3 นาที · ไม่ต้องสมัคร · ไม่ขายประกัน</p>
+    </div>
+  </div>`;
 }
 
 function profileView() {
@@ -226,6 +241,7 @@ function showSummary() {
   tips.push('ไม่จำเป็นต้องอุด gap ให้เป็น 0 ทุกช่อง ให้เริ่มจากความเสี่ยงที่เกิดบ่อยและบิลแพงก่อน');
   const dlg = document.getElementById('summary');
   dlg.innerHTML = `
+   <div class="sum-body">
     <h2 id="sumTitle">สรุปคำสั่งซื้อ</h2>
     <p>gap ที่ต้องจ่าย</p>
     <div class="big money ${c.totalGap > 0 ? 'red' : 'green'}">${baht(c.totalGap)}</div>
@@ -233,7 +249,11 @@ function showSummary() {
     <p>งบคงเหลือต่อเดือน <b class="money ${c.budgetLeft < 0 ? 'red' : 'green'}">${baht(c.budgetLeft)}</b></p>
     <ul>${tips.map(t => `<li>${t}</li>`).join('')}</ul>
     <p class="muted">เพื่อการศึกษาเท่านั้น ไม่ใช่คำแนะนำให้ซื้อผลิตภัณฑ์ใด${DATA.isTestData ? ' · ตัวเลขทดสอบ' : ''}</p>
-    <button class="btn" data-close>กลับไปปรับตะกร้า</button>`;
+   </div>
+   <div class="sum-foot">
+    <button class="btn" data-close>กลับไปปรับตะกร้า</button>
+    <button class="btn ghost" data-restart>ลองเล่นใหม่</button>
+   </div>`;
   dlg.showModal();
 }
 
@@ -274,6 +294,11 @@ app.addEventListener('click', e => {
 
 document.getElementById('summary').addEventListener('click', e => {
   if (e.target.closest('[data-close]')) e.currentTarget.close();
+  if (e.target.closest('[data-restart]')) {
+    e.currentTarget.close();
+    Object.assign(S, { salary: 20000, sso: true, company: 'basic', companyAmount: 30000, cart: [], ins: new Set() });
+    go('intro');
+  }
 });
 
 render();
