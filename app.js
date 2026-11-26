@@ -148,7 +148,7 @@ function profileView() {
   return `
   <header><h1>${ico('shopping-bag')}ProtectTheGap</h1></header>
   <section>
-    <h2>เงินเดือนแรกมาแล้ว! ช้อปให้สุด…แต่อย่าลืมค่าความเสี่ยง</h2>
+    <h2 style="display:block">เงินเดือนแรกมาแล้ว!<br>มาดูกันว่าถ้าเจ็บป่วย คุณพร้อมแค่ไหน</h2>
     <p class="hint">กรอก 5 ข้อ ใช้เวลาไม่ถึง 30 วินาที</p>
     <form id="profile">
       <label for="salary">เงินเดือน (บาท)</label>
@@ -223,7 +223,7 @@ function checkoutView() {
   <header><button data-go="shop" aria-label="กลับไปช้อป">${ico('arrow-left')}</button><h1>ตะกร้าและความเสี่ยง</h1></header>
 
   <section>
-    <h2>${ico('shopping-cart')}สินค้า (รายเดือน)</h2>
+    <h2>${ico('shopping-cart')}ค่าใช้จ่ายประจำเดือน</h2>
     ${S.cart.map((i, n) => `
       <div class="row">
         <span class="ic">${ico(i.icon)}</span>
@@ -231,15 +231,12 @@ function checkoutView() {
         <input type="number" min="0" inputmode="numeric" value="${i.price}" data-price="${n}" aria-label="ราคา ${esc(i.name)}">
         <button class="x" data-remove="${n}" aria-label="ลบ ${esc(i.name)}">${ico('x')}</button>
       </div>`).join('') || '<p class="hint">ตะกร้าว่าง</p>'}
-    <div class="row"><span class="grow"><b>รวมค่าสินค้า</b></span><b class="money">${baht(c.cartTotal)}/เดือน</b></div>
+    <div class="row"><span class="grow"><b>รวมค่าใช้จ่ายประจำเดือน</b></span><b class="money">${baht(c.cartTotal)}/เดือน</b></div>
   </section>
 
   <section>
     <h2>${ico('heart-crack')}ค่าความเสี่ยงที่ first jobber อาจเจอ</h2>
     ${scenarioNote()}
-    ${S.rights === 'sso' || S.rights === 'gold' ? `<p class="hint" style="margin-bottom:6px">ลองเปลี่ยนสถานการณ์: ถ้าป่วยแล้วไปรักษาที่</p>
-    <div class="seg">${[['rights', 'รพ.ตามสิทธิ'], ['private', 'รพ.นอกสิทธิ']].map(([v, t]) =>
-      `<button class="${S.hospital === v ? 'on' : ''}" aria-pressed="${S.hospital === v}" data-hospital="${v}">${t}</button>`).join('')}</div>` : ''}
     <p class="hint">แตะ "เกิดอะไรขึ้น" เพื่อดูตัวอย่าง</p>
     ${c.risks.map(r => {
       const u = unknownCo(r);
@@ -254,6 +251,9 @@ function checkoutView() {
           <span class="money">${u ? `${baht(u.left)}–${baht(r.gap)}` : baht(r.gap)}</span></div>
       </div>`;
     }).join('')}
+    ${S.rights === 'sso' || S.rights === 'gold' ? `<p class="hint" style="margin-bottom:6px">ลองเปลี่ยนสถานการณ์: ถ้าป่วยแล้วไปรักษาที่</p>
+    <div class="seg">${[['rights', 'รพ.ตามสิทธิ'], ['private', 'รพ.นอกสิทธิ']].map(([v, t]) =>
+      `<button class="${S.hospital === v ? 'on' : ''}" aria-pressed="${S.hospital === v}" data-hospital="${v}">${t}</button>`).join('')}</div>` : ''}
   </section>
 
   <section>
@@ -289,7 +289,7 @@ function checkoutView() {
   </section>
 
   <section>
-    <div class="row"><span class="grow">ค่าสินค้า</span><span class="money">${baht(c.cartTotal)}</span></div>
+    <div class="row"><span class="grow">ค่าใช้จ่ายประจำเดือน</span><span class="money">${baht(c.cartTotal)}</span></div>
     <div class="row"><span class="grow">เบี้ยประกันที่ลองเพิ่ม</span><span class="money">${baht(c.premiums)}</span></div>
     <div class="row"><span class="grow"><b>ยอดรวมต่อเดือน</b></span><b class="money">${baht(c.spend)}</b></div>
     ${sourcesBtn}
@@ -315,7 +315,7 @@ function showSources() {
 }
 document.getElementById('sources').addEventListener('click', e => { if (e.target.closest('[data-close]')) e.currentTarget.close(); });
 
-const scenarioNote = () => `<p class="scenario">${ico('info')}<span><b>สถานการณ์สมมติ</b> ค่ารักษาและเบี้ยประกันเป็นตัวอย่างที่ทีมตั้งเพื่อการเรียนรู้${DATA.isTestData ? ' (ยังเป็นตัวเลขทดสอบ)' : ''} ส่วนสิทธิประกันสังคม บัตรทอง และ พ.ร.บ. อ้างอิงกฎที่ใช้อยู่ ณ ปี 2569</span></p>`;
+const scenarioNote = () => `<p class="scenario">${ico('info')}<span>ตัวเลขบางส่วนเป็นค่าประมาณ ดูที่มาได้ที่ปุ่ม "ที่มาของตัวเลข" ด้านล่าง</span></p>`;
 
 // view 'base' = สิทธิที่มีอยู่แล้ว, 'ins' = สิทธิเดิม + ประกันที่ลองเพิ่ม (ปุ่มเปรียบเทียบสลับ)
 function showSummary(view = 'base') {
@@ -340,7 +340,7 @@ function showSummary(view = 'base') {
         return `<tr><th>${r.name}<small>${isIncome(r) ? 'รายได้ที่หายไป 12 เดือน' : 'บิลค่ารักษา'} ${baht(r.cost)}${r.id === 'ci' ? r.lines.filter(l => l.note).map(l => ' · ' + l.note).join('') : ''}${u ? ` · ไม่ทราบวงเงินบริษัท ถ้าเบิกได้ ${baht(u.amount)} จะเหลือ ${baht(u.left)}` : ''}</small></th>
           ${cell(r)}</tr>`;
       }).join('')}
-      <tr><th>งบคงเหลือต่อเดือน</th><td class="money"><b class="${c.budgetLeft < 0 ? 'red' : 'green'}">${baht(c.budgetLeft)}</b></td></tr>
+      <tr><th>ต้องออกเงินเอง</th><td class="money"><b class="red">${baht(c.risks.reduce((t, r) => t + r.gap, 0))}</b></td></tr>
       </tbody>
     </table>
     ${base.spend ? `<p>ถ้ารายได้หาย เงินเก็บของคุณจะพอช่วยคุณได้ <b class="money ${sm < 3 ? 'red' : 'green'}">${fmtMonths(sm)} เดือน</b></p>` : ''}
