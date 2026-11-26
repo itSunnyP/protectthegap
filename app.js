@@ -5,7 +5,7 @@ const S = {
   company: 'basic', // none | basic | custom
   companyAmount: 30000,
   cart: [],          // { id, name, icon, price }
-  ins: new Set(),    // ids ของโค้ดประกันที่เก็บแล้ว
+  ins: new Set(),    // ids ของโค้ดประกันที่เลือกซื้อ
 };
 
 const baht = n => (n < 0 ? '−฿' : '฿') + Math.round(Math.abs(n)).toLocaleString('th-TH');
@@ -198,7 +198,7 @@ function checkoutView() {
     ${insurance.map(d => `
       <div class="voucher">${ico(d.icon)}
         <div class="grow">${d.name}<small>ลด: ${coversText(d)} · ${baht(d.premium)}/เดือน</small></div>
-        <button data-ins="${d.id}" class="${S.ins.has(d.id) ? 'on' : ''}" aria-pressed="${S.ins.has(d.id)}">${S.ins.has(d.id) ? ico('check') + 'เก็บแล้ว' : 'เก็บโค้ด'}</button>
+        <button data-ins="${d.id}" class="${S.ins.has(d.id) ? 'on' : ''}" aria-pressed="${S.ins.has(d.id)}">${S.ins.has(d.id) ? ico('check') + 'ซื้อแล้ว' : 'ซื้อโค้ด'}</button>
       </div>`).join('')}
   </section>
 
