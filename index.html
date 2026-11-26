@@ -96,6 +96,12 @@
   dialog[open] { display:flex; flex-direction:column; }
   dialog::backdrop { background:var(--bg); }
   .sum-body { flex:1; overflow-y:auto; padding:28px 20px 16px; }
+  .sum-break { margin:14px 0 16px; padding:4px 14px; border-radius:8px; background:var(--bg); }
+  .sum-break .row { border-bottom:1px dashed var(--line); }
+  .sum-break .cut { color:var(--main-dark); }
+  .sum-break .cut .i { margin-right:6px; }
+  .sum-break small { display:block; font-size:13px; color:var(--muted); padding-left:21px; }
+  .sum-break .total { font-weight:700; color:var(--main-dark); border-bottom:0; }
   .sum-foot { padding:10px 16px calc(12px + env(safe-area-inset-bottom)); box-shadow:0 -4px 16px rgba(29,35,39,.08); }
   .sum-foot .btn { margin-top:0; }
   .sum-foot .btn + .btn { margin-top:8px; }

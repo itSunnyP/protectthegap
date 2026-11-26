@@ -38,7 +38,7 @@ function calc(s) {
     for (const d of ds) {
       if (!(r.id in d.covers) || left <= 0) continue;
       const cut = Math.min(left, amount(d.covers[r.id], s.salary));
-      if (cut > 0) { lines.push({ name: d.name, cut }); left -= cut; }
+      if (cut > 0) { lines.push({ id: d.id, name: d.name, cut }); left -= cut; }
     }
     return { ...r, cost, lines, gap: left };
   });
@@ -53,6 +53,9 @@ function calc(s) {
   };
 }
 
+// ส่วนลดรวมของโค้ดหนึ่งตัว ข้ามทุกความเสี่ยง
+const saved = (c, id) => c.risks.reduce((t, r) => t + r.lines.filter(l => l.id === id).reduce((u, l) => u + l.cut, 0), 0);
+
 // self-check ตรรกะคำนวณ
 (() => {
   const t = calc({ salary: 20000, sso: false, company: 'custom', companyAmount: 100000, cart: [{ price: 5000 }], ins: new Set() });
@@ -60,6 +63,8 @@ function calc(s) {
   console.assert(t.budgetLeft === 15000, 'งบคงเหลือ = เงินเดือน - ตะกร้า');
   const u = calc({ salary: 20000, sso: false, company: 'none', cart: [], ins: new Set(['incomeins']) });
   console.assert(u.risks.find(r => r.id === 'income').gap === 120000 && u.premiums === 400, 'salaryMonths ต้องคูณเงินเดือน');
+  const v = calc({ salary: 20000, sso: true, company: 'basic', cart: [], ins: new Set(['health']) });
+  console.assert(['sso', 'company', 'health'].reduce((t, id) => t + saved(v, id), 0) === v.totalRisk - v.totalGap, 'ส่วนลดรวมต้องเท่ากับค่าความเสี่ยงที่ลดได้');
 })();
 
 const app = document.getElementById('app');
@@ -246,6 +251,11 @@ function showSummary() {
     <p>gap ที่ต้องจ่าย</p>
     <div class="big money ${c.totalGap > 0 ? 'red' : 'green'}">${baht(c.totalGap)}</div>
     ${c.totalGap > 0 ? `<p class="muted">= เงินเดือนคุณ ${months(c.totalGap)} เดือน</p>` : ''}
+    <div class="sum-break">
+      <div class="row"><span class="grow">ค่าความเสี่ยง ถ้าเกิดครบทุกเรื่อง</span><span class="money">${baht(c.totalRisk)}</span></div>
+      ${activeDiscounts(S).map(d => `<div class="row cut"><span class="grow">${ico('ticket')}${d.name}${d.premium ? `<small>ค่าโค้ด ${baht(d.premium)}/เดือน</small>` : '<small>ฟรี</small>'}</span><span class="money">−${baht(saved(c, d.id))}</span></div>`).join('')}
+      <div class="row total"><span class="grow">ช่วยลดไปทั้งหมด</span><span class="money">−${baht(c.totalRisk - c.totalGap)}</span></div>
+    </div>
     <p>งบคงเหลือต่อเดือน <b class="money ${c.budgetLeft < 0 ? 'red' : 'green'}">${baht(c.budgetLeft)}</b></p>
     <ul>${tips.map(t => `<li>${t}</li>`).join('')}</ul>
     <p class="muted">เพื่อการศึกษาเท่านั้น ไม่ใช่คำแนะนำให้ซื้อผลิตภัณฑ์ใด${DATA.isTestData ? ' · ตัวเลขทดสอบ' : ''}</p>
