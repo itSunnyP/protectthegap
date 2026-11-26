@@ -68,7 +68,13 @@ const saved = (c, id) => c.risks.reduce((t, r) => t + r.lines.filter(l => l.id =
 })();
 
 const app = document.getElementById('app');
-const go = screen => { S.screen = screen; render(); scrollTo(0, 0); };
+const go = screen => {
+  const swap = () => { S.screen = screen; render(); scrollTo(0, 0); };
+  // ออกจากหน้าแรกแบบ transition ถ้า browser รองรับ ไม่งั้นสลับทันที
+  const animate = S.screen === 'intro' && document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (animate) document.startViewTransition(swap).ready.catch(() => {}); // ถูกยกเลิก (เช่นแท็บซ่อน) ก็ยังสลับหน้าตามปกติ
+  else swap();
+};
 
 // selector ที่หา element เดิมได้อีกหลัง render (innerHTML ทำให้ focus หาย)
 function focusKey(el) {
