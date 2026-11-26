@@ -168,7 +168,7 @@ function shopView() {
 }
 
 function budgetBar(c) {
-  const pct = Math.min(100, (c.spend / S.salary) * 100);
+  const pct = Math.max(0, (c.budgetLeft / S.salary) * 100); // แถบ = ส่วนที่เหลือ ตรงกับป้าย "งบคงเหลือ"
   return `<div class="bar ${c.budgetLeft < 0 ? 'bad' : ''}">
     <div class="lbl"><span>${ico('wallet')}งบคงเหลือ</span><b class="money">${baht(c.budgetLeft)} / ${baht(S.salary)}</b></div>
     <div class="track"><div class="fill" style="width:${pct}%"></div></div></div>`;
