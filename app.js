@@ -1,9 +1,13 @@
 const S = {
   screen: 'intro',
   salary: 20000,
-  sso: true,
-  company: 'basic', // none | basic | custom
+  // คำตอบในหน้าแรกเริ่มว่าง ผู้ใช้ต้องเลือกเอง
+  rights: null,      // sso | gold | unsure
+  hospital: null,    // rights | private
+  company: null,     // none | basic (มีแต่ไม่รู้วงเงิน) | custom | unsure
   companyAmount: 30000,
+  savings: null,
+  quit: false,       // ลองดู "ถ้าลาออกเดือนหน้า" = สวัสดิการบริษัทหาย
   cart: [],          // { id, name, icon, price }
   ins: new Set(),    // ids ของโค้ดประกันที่เลือกซื้อ
 };
@@ -12,15 +16,28 @@ const baht = n => (n < 0 ? '−฿' : '฿') + Math.round(Math.abs(n)).toLocaleS
 const ico = n => `<svg class="i" aria-hidden="true"><use href="#i-${n}"/></svg>`;
 const months = n => (n / S.salary).toLocaleString('th-TH', { maximumFractionDigits: 1 });
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-// จำนวนเงินเป็นตัวเลข หรือ { salaryMonths } (ดู data.js)
-const amount = (v, salary) => (typeof v === 'object' ? v.salaryMonths * salary : v) || 0;
+const fmtMonths = n => n.toLocaleString('th-TH', { maximumFractionDigits: 1 });
+// จำนวนเงินเป็นตัวเลข, { salaryMonths } หรือ { wagePct, wageCap, months } (ดู data.js)
+const amount = (v, salary) => (typeof v !== 'object' ? v
+  : 'wagePct' in v ? v.wagePct * Math.min(salary, v.wageCap) * v.months : v.salaryMonths * salary) || 0;
+// ยอดที่ต้องจ่ายเองเพิ่มขึ้นเพราะลาออก (ส่วนที่สวัสดิการบริษัทเคยช่วย)
+const quitExtra = c => c.risks.reduce((t, r) => t + r.gap, 0) - calc({ ...S, quit: false }).risks.reduce((t, r) => t + r.gap, 0);
+// ถ้ารายได้หาย เงินเก็บจ่ายรายจ่ายต่อเดือน (ตะกร้า + ค่าโค้ด) ได้กี่เดือน
+const savingsMonths = c => (c.spend ? (S.savings || 0) / c.spend : Infinity);
 
 // โค้ดส่วนลดที่ใช้อยู่ตอนนี้
 function activeDiscounts(s) {
   return DATA.discounts.flatMap(d => {
-    if (d.kind === 'sso') return s.sso ? [d] : [];
+    if (d.kind === 'rights') {
+      if (d.id !== s.rights) return [];
+      if (s.hospital !== 'private') return [d];
+      // ไป รพ.เอกชนเอง สิทธิรักษาใช้ไม่ได้ เหลือแค่เงินชดเชยรายได้
+      return 'income' in d.covers ? [{ ...d, covers: { income: d.covers.income } }] : [];
+    }
+    // law = สิทธิตามกฎหมายที่ไม่ต้องซื้อ (rights = ใช้ได้เฉพาะสิทธินั้น, employer = หายเมื่อลาออก)
+    if (d.kind === 'law') return (!d.rights || d.rights === s.rights) && !(d.employer && s.quit) ? [d] : [];
     if (d.kind === 'company') {
-      if (s.company === 'none') return [];
+      if (s.company !== 'basic' && s.company !== 'custom' || s.quit) return [];
       if (s.company === 'custom') return [{ ...d, covers: { ipd: s.companyAmount, accident: s.companyAmount } }];
       return [d];
     }
@@ -37,8 +54,8 @@ function calc(s) {
     const lines = [];
     for (const d of ds) {
       if (!(r.id in d.covers) || left <= 0) continue;
-      const cut = Math.min(left, amount(d.covers[r.id], s.salary));
-      if (cut > 0) { lines.push({ id: d.id, name: d.name, cut }); left -= cut; }
+      const cut = d.covers[r.id] === 'full' ? left : Math.min(left, amount(d.covers[r.id], s.salary));
+      if (cut > 0) { lines.push({ id: d.id, name: d.name, cut, note: d.notes?.[r.id] }); left -= cut; }
     }
     return { ...r, cost, lines, gap: left };
   });
@@ -48,23 +65,20 @@ function calc(s) {
     risks, cartTotal, premiums,
     spend: cartTotal + premiums,
     budgetLeft: s.salary - cartTotal - premiums,
-    totalRisk: risks.reduce((t, r) => t + r.cost, 0),
-    totalGap: risks.reduce((t, r) => t + r.gap, 0),
   };
 }
 
-// ส่วนลดรวมของโค้ดหนึ่งตัว ข้ามทุกความเสี่ยง
-const saved = (c, id) => c.risks.reduce((t, r) => t + r.lines.filter(l => l.id === id).reduce((u, l) => u + l.cut, 0), 0);
-
 // self-check ตรรกะคำนวณ
 (() => {
-  const t = calc({ salary: 20000, sso: false, company: 'custom', companyAmount: 100000, cart: [{ price: 5000 }], ins: new Set() });
+  const t = calc({ salary: 20000, rights: 'unsure', company: 'custom', companyAmount: 100000, cart: [{ price: 5000 }], ins: new Set() });
   console.assert(t.risks.find(r => r.id === 'ipd').gap === 0, 'วงเงินบริษัทเกินค่าส่ง ต้องเหลือ gap 0 ไม่ติดลบ');
   console.assert(t.budgetLeft === 15000, 'งบคงเหลือ = เงินเดือน - ตะกร้า');
-  const u = calc({ salary: 20000, sso: false, company: 'none', cart: [], ins: new Set(['incomeins']) });
+  const u = calc({ salary: 20000, rights: 'unsure', company: 'none', cart: [], ins: new Set(['incomeins']) });
   console.assert(u.risks.find(r => r.id === 'income').gap === 120000 && u.premiums === 400, 'salaryMonths ต้องคูณเงินเดือน');
-  const v = calc({ salary: 20000, sso: true, company: 'basic', cart: [], ins: new Set(['health']) });
-  console.assert(['sso', 'company', 'health'].reduce((t, id) => t + saved(v, id), 0) === v.totalRisk - v.totalGap, 'ส่วนลดรวมต้องเท่ากับค่าความเสี่ยงที่ลดได้');
+  const v = calc({ salary: 20000, rights: 'sso', hospital: 'rights', company: 'none', cart: [], ins: new Set() });
+  console.assert(v.risks.find(r => r.id === 'ci').gap === 0 && v.risks.find(r => r.id === 'income').gap === 240000 - 20000 - 52500, 'รพ.ตามสิทธิ: ค่ารักษาครบ, ขาดรายได้ = 50% × min(เงินเดือน, เพดาน) × เดือน');
+  const w = calc({ salary: 20000, rights: 'sso', hospital: 'private', company: 'none', cart: [], ins: new Set() });
+  console.assert(w.risks.find(r => r.id === 'ipd').gap === 55000 && w.risks.find(r => r.id === 'income').gap === 240000 - 20000 - 52500, 'รพ.เอกชน: ประกันสังคมเหลือแค่ชดเชยรายได้');
 })();
 
 const app = document.getElementById('app');
@@ -95,7 +109,7 @@ function render() {
   if (S.screen !== 'profile') {
     const c = calc(S);
     document.getElementById('status').textContent =
-      `งบคงเหลือ ${baht(c.budgetLeft)}` + (S.screen === 'checkout' ? ` · gap ที่ต้องจ่าย ${baht(c.totalGap)}` : '');
+      `งบคงเหลือ ${baht(c.budgetLeft)}` + (S.screen === 'checkout' ? ` · ความเสี่ยงที่ยังจ่ายเอง ${c.risks.filter(r => r.gap > 0).length} เรื่อง` : '');
   }
 }
 
@@ -110,30 +124,36 @@ function introView() {
     <div class="intro-foot">
       <button class="btn" data-go="profile">เริ่มเลย</button>
       <p>ใช้เวลา 3 นาที · ไม่ต้องสมัคร · ไม่ขายประกัน</p>
+      ${DATA.forms.pre ? `<p><a href="${esc(DATA.forms.pre)}" target="_blank" rel="noopener">ตอบแบบสอบถามก่อนเริ่ม (1 นาที)</a></p>` : ''}
     </div>
   </div>`;
 }
 
 function profileView() {
   const radio = (name, val, text) =>
-    `<label><input type="radio" name="${name}" value="${val}" ${String(S[name]) === val ? 'checked' : ''}>${text}</label>`;
+    `<label><input type="radio" name="${name}" value="${val}" required ${String(S[name]) === val ? 'checked' : ''}>${text}</label>`;
   return `
   <header><h1>${ico('shopping-bag')}ProtectTheGap</h1></header>
   <section>
     <h2>เงินเดือนแรกมาแล้ว! ช้อปให้สุด…แต่อย่าลืมค่าความเสี่ยง</h2>
-    <p class="hint">กรอก 3 ข้อ ใช้เวลาไม่ถึง 30 วินาที</p>
+    <p class="hint">กรอก 5 ข้อ ใช้เวลาไม่ถึง 30 วินาที</p>
     <form id="profile">
       <label for="salary">เงินเดือน (บาท)</label>
       <input id="salary" name="salary" type="number" min="1" inputmode="numeric" required value="${S.salary}">
-      <label>มีประกันสังคม (ม.33) ไหม</label>
-      <div class="choices">${radio('sso', 'true', 'มี')}${radio('sso', 'false', 'ไม่มี')}</div>
+      <label>สิทธิรักษาพยาบาลหลักของคุณ</label>
+      <div class="choices">${radio('rights', 'sso', 'ประกันสังคม ม.33')}${radio('rights', 'gold', 'บัตรทอง')}${radio('rights', 'unsure', 'ไม่แน่ใจ')}</div>
+      <label>ถ้าป่วยหนัก คุณจะไปรักษาที่ไหน</label>
+      <div class="choices">${radio('hospital', 'rights', 'รพ.ตามสิทธิของฉัน')}${radio('hospital', 'private', 'รพ.เอกชนที่ชอบ')}</div>
       <label>สวัสดิการค่ารักษาจากบริษัท</label>
-      <div class="choices">${radio('company', 'none', 'ไม่มี')}${radio('company', 'basic', 'มีแบบพื้นฐาน')}${radio('company', 'custom', 'รู้วงเงิน')}</div>
+      <div class="choices">${radio('company', 'none', 'ไม่มี')}${radio('company', 'basic', 'มี แต่ไม่รู้วงเงิน')}${radio('company', 'custom', 'รู้วงเงิน')}${radio('company', 'unsure', 'ไม่แน่ใจว่ามี')}</div>
       <div id="customBox" ${S.company === 'custom' ? '' : 'hidden'}>
         <label for="companyAmount">วงเงินค่ารักษาต่อปี (บาท)</label>
         <input id="companyAmount" name="companyAmount" type="number" min="0" inputmode="numeric" value="${S.companyAmount}">
       </div>
+      <label for="savings">เงินเก็บที่ถอนใช้ได้ทันที (บาท)</label>
+      <input id="savings" name="savings" type="number" min="0" inputmode="numeric" required placeholder="ไม่มีให้ใส่ 0" value="${S.savings ?? ''}">
     </form>
+    <button type="button" class="btn ghost" data-persona>ลองด้วยข้อมูลตัวอย่าง</button>
   </section>
   <div class="bottom"><div class="inner"><button class="btn" form="profile">เริ่มช้อป →</button></div></div>`;
 }
@@ -175,10 +195,10 @@ function budgetBar(c) {
 }
 
 function gapBar(c) {
-  const pct = c.totalRisk ? (c.totalGap / c.totalRisk) * 100 : 0;
-  return `<div class="bar ${c.totalGap > 0 ? 'bad' : ''}">
-    <div class="lbl"><span>${ico('heart-crack')}gap ที่ต้องจ่าย</span><b class="money">${baht(c.totalGap)}</b></div>
-    <div class="track"><div class="fill" style="width:${pct}%"></div></div></div>`;
+  const n = c.risks.filter(r => r.gap > 0).length;
+  return `<div class="bar ${n ? 'bad' : ''}">
+    <div class="lbl"><span>${ico('heart-crack')}ความเสี่ยงที่ยังจ่ายเอง</span><b class="money">${n}/${c.risks.length} เรื่อง</b></div>
+    <div class="track"><div class="fill" style="width:${(n / c.risks.length) * 100}%"></div></div></div>`;
 }
 
 function checkoutView() {
@@ -204,12 +224,11 @@ function checkoutView() {
   <section>
     <h2>${ico('heart-crack')}ค่าความเสี่ยงที่ first jobber อาจเจอ</h2>
     <p class="hint">ค่าความเสี่ยงไม่ได้มาทุกเดือน แต่ถ้าเกิดเรื่องขึ้น จะมาเป็นบิลก้อนนี้ แตะ "เกิดอะไรขึ้นได้บ้าง" เพื่อดูตัวอย่าง</p>
-    <div class="risk-total"><span>รวม ถ้าเกิดครบทุกเรื่อง<small>= เงินเดือนคุณ ${months(c.totalRisk)} เดือน</small></span><b class="money">${baht(c.totalRisk)}</b></div>
     ${c.risks.map(r => `
       <div class="risk">
-        <div class="top">${ico(r.icon)}<span>${r.name}</span><span class="money">${baht(r.cost)}</span></div>
+        <div class="top">${ico(r.icon)}<span>${r.name}<small class="muted"> · ${r.often ? 'เกิดบ่อย' : 'เกิดไม่บ่อย'}</small></span><span class="money">${baht(r.cost)}</span></div>
         <details><summary>${ico('info')}เกิดอะไรขึ้นได้บ้าง</summary>${r.desc}</details>
-        ${r.lines.map(l => `<div class="line"><span>${ico('ticket')}${l.name}</span><span class="money">−${baht(l.cut)}</span></div>`).join('')}
+        ${r.lines.map(l => `<div class="line"><span>${ico('ticket')}${l.name}${l.note ? `<small>${l.note}</small>` : ''}</span><span class="money">−${baht(l.cut)}</span></div>`).join('')}
         <div class="own ${r.gap > 0 ? 'bad' : 'green'}"><span>${r.gap > 0 ? 'คุณจ่ายเอง' : ico('check') + ' ครอบคลุมแล้ว'}</span><span class="money">${baht(r.gap)}</span></div>
       </div>`).join('')}
   </section>
@@ -220,6 +239,13 @@ function checkoutView() {
     ${free.map(d => `
       <div class="voucher">${ico(d.icon)}
         <div class="grow">${d.name}<small>ลด: ${coversText(d)}</small></div><span class="free">${ico('check')}ฟรี · ใช้แล้ว</span></div>`).join('') || '<p class="hint">คุณยังไม่มีโค้ดฟรี</p>'}
+    <div class="voucher">${ico('wallet')}
+      <div class="grow">เงินเก็บ ${baht(S.savings || 0)}<small>${c.spend ? `ถ้ารายได้หาย จ่ายรายจ่ายต่อเดือนได้อีก ${fmtMonths(savingsMonths(c))} เดือน` : 'ใส่ของในตะกร้าก่อน'}</small></div><span class="free">${ico('check')}ฟรี</span></div>
+    ${S.company === 'basic' || S.company === 'custom' ? `
+    <div class="voucher">${ico('briefcase')}
+      <div class="grow">ถ้าลาออกเดือนหน้า<small>${!S.quit ? 'สวัสดิการบริษัทหายไปทันที แต่ประกันสังคมยังคุ้มครองต่ออีก 6 เดือน'
+        : quitExtra(c) ? `ป่วยหรือเจ็บ ต้องจ่ายเองเพิ่ม ${baht(quitExtra(c))}` : 'ค่ารักษาไม่เปลี่ยน เพราะใช้สิทธิที่ รพ.ตามสิทธิอยู่แล้ว'}</small></div>
+      <button data-quit class="${S.quit ? 'on' : ''}" aria-pressed="${S.quit}">${S.quit ? ico('check') + 'ลาออกแล้ว' : 'ลองดู'}</button></div>` : ''}
     <p class="hint" style="margin-top:12px">โค้ดประกันต้องจ่าย "ค่าโค้ด" ทุกเดือน และค่าโค้ดจะบวกเข้ายอดรายเดือน</p>
     ${insurance.map(d => `
       <div class="voucher">${ico(d.icon)}
@@ -243,32 +269,39 @@ function checkoutView() {
 // mode 'none' = ไม่มีความคุ้มครองเลย (ไม่มีประกันสังคม บริษัท และโค้ดประกัน) ไว้เทียบกับแบบที่เลือก
 function showSummary(mode = 'mine') {
   const none = mode === 'none';
-  const st = none ? { ...S, sso: false, company: 'none', ins: new Set() } : S;
+  const st = none ? { ...S, rights: 'unsure', company: 'none', ins: new Set() } : S;
   const c = calc(st);
-  const worst = [...c.risks].sort((a, b) => b.gap - a.gap)[0];
+  // ไม่รวม gap ทุกเรื่องเป็นก้อนเดียว (โอกาสเกิดพร้อมกันต่ำมาก) แต่เรียงเรื่องที่เกิดบ่อยก่อน แล้วตามยอดที่ต้องจ่ายเอง
+  const ranked = [...c.risks].sort((a, b) => (b.often - a.often) || (b.gap - a.gap));
+  const focus = ranked.find(r => r.gap > 0);
+  const sm = savingsMonths(c);
   const priciest = [...S.cart].sort((a, b) => b.price - a.price)[0];
-  const tips = [];
-  if (none) tips.push(`แบบที่คุณเลือกช่วยให้ gap น้อยกว่านี้ ${baht(c.totalGap - calc(S).totalGap)}`);
+  const tips = []; // ขั้นที่ทำได้ฟรีก่อน แล้วค่อยเรื่องซื้อประกัน
+  if (S.rights === 'unsure') tips.push('เช็คสิทธิรักษาของตัวเองก่อน ว่ามีประกันสังคมหรือบัตรทอง และ รพ.ตามสิทธิคือที่ไหน');
+  else tips.push(`เช็คว่า รพ.ตามสิทธิ${S.rights === 'sso' ? 'ประกันสังคม' : 'บัตรทอง'}ของคุณคือที่ไหน` + (S.hospital === 'private' ? ' ถ้าไป รพ.เอกชนเอง สิทธิจะใช้ไม่ได้ ต้องจ่ายค่ารักษาเอง' : ''));
+  if (S.company === 'basic' || S.company === 'unsure') tips.push('ถาม HR ว่ามีสวัสดิการค่ารักษาไหม วงเงินต่อปีเท่าไหร่ นอน รพ.ได้เท่าไหร่ ใช้ รพ.ไหนได้ และถ้าลาออกจะคุ้มครองถึงเมื่อไหร่');
+  if (S.quit) tips.push('ถ้าลาออก สวัสดิการบริษัทหายทันที ประกันสังคมคุ้มครองต่ออีก 6 เดือน และได้เงินว่างงาน 30% ของค่าจ้างไม่เกิน 90 วัน ถ้าไม่มีงานใหม่ใน 6 เดือน สมัคร ม.39 เพื่อรักษาสิทธิไว้');
+  if (sm < 3) tips.push(`ตั้งเป้าเงินสำรองฉุกเฉิน 3–6 เดือนของรายจ่าย = ${baht(c.spend * 3)}–${baht(c.spend * 6)}`);
   if (c.budgetLeft < 0) tips.push(`ใช้เกินเงินเดือน ${baht(-c.budgetLeft)}` + (priciest ? ` ลองตัด "${esc(priciest.name)}" ออกดูไหม` : ''));
-  if (worst.gap > 0) tips.push(`ถ้าเกิด "${worst.name}" คุณต้องจ่ายเอง ${baht(worst.gap)} เท่ากับเงินเดือน ${months(worst.gap)} เดือน`);
-  if (!none && c.budgetLeft >= 0 && worst.gap > 0) tips.push(`ยังมีงบเหลือ ${baht(c.budgetLeft)}/เดือน ลองดูว่าโค้ดประกันตัวไหนช่วยลด gap ได้`);
-  if (c.budgetLeft >= 0 && c.totalGap === 0) tips.push('ครอบคลุมครบและไม่เกินงบ แต่ชีวิตจริงยังควรมีเงินสำรองฉุกเฉิน 3–6 เดือน');
+  if (!none && c.budgetLeft >= 0 && focus) tips.push(`ทำขั้นที่ฟรีแล้ว ถ้ายังมีงบเหลือ ${baht(c.budgetLeft)}/เดือน ค่อยดูว่าโค้ดประกันตัวไหนช่วยเรื่อง "${focus.name}" ได้`);
   tips.push('ไม่จำเป็นต้องอุด gap ให้เป็น 0 ทุกช่อง ให้เริ่มจากความเสี่ยงที่เกิดบ่อยและบิลแพงก่อน');
   const dlg = document.getElementById('summary');
   dlg.innerHTML = `
    <div class="sum-body">
     <h2 id="sumTitle">${none ? 'ถ้าไม่มีประกันอะไรเลย' : 'สรุปคำสั่งซื้อ'}</h2>
-    <p>gap ที่ต้องจ่าย</p>
-    <div class="big money ${c.totalGap > 0 ? 'red' : 'green'}">${baht(c.totalGap)}</div>
-    ${c.totalGap > 0 ? `<p class="muted">= เงินเดือนคุณ ${months(c.totalGap)} เดือน</p>` : ''}
+    ${focus ? `<p>ควรเตรียมเรื่องนี้ก่อน</p>
+    <div class="big red">${focus.name}</div>
+    <p class="muted">${focus.often ? 'เกิดบ่อย · ' : ''}ถ้าเกิดขึ้น ต้องจ่ายเอง ${baht(focus.gap)} = เงินเดือน ${months(focus.gap)} เดือน</p>`
+    : '<div class="big green">ครอบคลุมทุกเรื่อง</div>'}
     <div class="sum-break">
-      <div class="row"><span class="grow">ค่าความเสี่ยง ถ้าเกิดครบทุกเรื่อง</span><span class="money">${baht(c.totalRisk)}</span></div>
-      ${activeDiscounts(st).map(d => `<div class="row cut"><span class="grow">${ico('ticket')}${d.name}${d.premium ? `<small>ค่าโค้ด ${baht(d.premium)}/เดือน</small>` : '<small>ฟรี</small>'}</span><span class="money">−${baht(saved(c, d.id))}</span></div>`).join('')}
-      <div class="row total"><span class="grow">ช่วยลดไปทั้งหมด</span><span class="money">−${baht(c.totalRisk - c.totalGap)}</span></div>
+      ${ranked.map(r => `<div class="row"><span class="grow">${r.name}<small>${r.often ? 'เกิดบ่อย' : 'เกิดไม่บ่อย'}${r.lines.length ? ' · ช่วยโดย ' + r.lines.map(l => l.name).join(', ') : ''}${r.lines.filter(l => l.note).map(l => ' · ' + l.note).join('')}</small></span>
+        <span class="money ${r.gap ? 'red' : 'green'}">${r.gap ? 'จ่ายเอง ' + baht(r.gap) : 'ครอบคลุมแล้ว'}</span></div>`).join('')}
     </div>
+    ${c.spend ? `<p>ถ้ารายได้หาย เงินเก็บพอจ่ายค่าตะกร้า <b class="money ${sm < 3 ? 'red' : 'green'}">${fmtMonths(sm)} เดือน</b></p>` : ''}
     <p>งบคงเหลือต่อเดือน <b class="money ${c.budgetLeft < 0 ? 'red' : 'green'}">${baht(c.budgetLeft)}</b></p>
     <button class="btn ghost sum-toggle" data-scenario="${none ? 'mine' : 'none'}">${none ? 'กลับไปดูแบบที่คุณเลือก' : 'เปรียบเทียบ ถ้าไม่มีประกันอะไรเลย'}</button>
     <ul>${tips.map(t => `<li>${t}</li>`).join('')}</ul>
+    ${DATA.forms.post ? `<a class="btn ghost" href="${esc(DATA.forms.post)}" target="_blank" rel="noopener">ตอบแบบสอบถามหลังเล่น (1 นาที)</a>` : ''}
     <p class="muted">เพื่อการศึกษาเท่านั้น ไม่ใช่คำแนะนำให้ซื้อผลิตภัณฑ์ใด${DATA.isTestData ? ' · ตัวเลขทดสอบ' : ''}</p>
    </div>
    <div class="sum-foot">
@@ -287,7 +320,9 @@ app.addEventListener('submit', e => {
   const f = new FormData(e.target);
   if (e.target.id === 'profile') {
     S.salary = Math.max(1, +f.get('salary'));
-    S.sso = f.get('sso') === 'true';
+    S.rights = f.get('rights');
+    S.hospital = f.get('hospital');
+    S.savings = Math.max(0, +f.get('savings') || 0);
     S.company = f.get('company');
     S.companyAmount = Math.max(0, +f.get('companyAmount') || 0);
     go('shop');
@@ -313,6 +348,12 @@ app.addEventListener('click', e => {
     i >= 0 ? S.cart.splice(i, 1) : S.cart.push({ ...DATA.products.find(p => p.id === d.toggle) });
     render();
   } else if (d.remove) { S.cart.splice(d.remove, 1); render(); }
+  else if ('quit' in d) { S.quit = !S.quit; render(); }
+  else if ('persona' in d) {
+    const p = DATA.persona;
+    Object.assign(S, { ...p, quit: false, ins: new Set(), cart: p.cart.map(id => ({ ...DATA.products.find(x => x.id === id) })) });
+    go('shop');
+  }
   else if (d.ins) { S.ins.has(d.ins) ? S.ins.delete(d.ins) : S.ins.add(d.ins); render(); }
   else if ('confirm' in d) { delete document.getElementById('summary').dataset.mode; showSummary(); }
 });
@@ -323,7 +364,7 @@ document.getElementById('summary').addEventListener('click', e => {
   if (sc) showSummary(sc.dataset.scenario);
   if (e.target.closest('[data-restart]')) {
     e.currentTarget.close();
-    Object.assign(S, { salary: 20000, sso: true, company: 'basic', companyAmount: 30000, cart: [], ins: new Set() });
+    Object.assign(S, { salary: 20000, rights: null, hospital: null, company: null, companyAmount: 30000, savings: null, quit: false, cart: [], ins: new Set() });
     go('intro');
   }
 });

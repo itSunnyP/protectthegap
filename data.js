@@ -1,7 +1,17 @@
 // ⚠️ ตัวเลขทดสอบทั้งหมด — แทนที่ด้วยตัวเลขจริงก่อนเผยแพร่ แล้วเปลี่ยน isTestData เป็น false
-// จำนวนเงินเขียนได้ 2 แบบ: ตัวเลข (บาท) หรือ { salaryMonths: n } = n เท่าของเงินเดือนผู้ใช้
+// ทุกตัวเลขต้องมาจากเอกสารขั้นที่ 4 และใส่แหล่งอ้างอิงไว้ในคอมเมนต์ข้างตัวเลข
+// จำนวนเงินเขียนได้ 3 แบบ: ตัวเลข (บาท), { salaryMonths: n } = n เท่าของเงินเดือนผู้ใช้,
+// หรือ { wagePct, wageCap, months } = wagePct × min(เงินเดือน, wageCap) × months (เงินทดแทนตามค่าจ้าง)
+// ในช่อง covers ใช้ 'full' ได้ = จ่ายให้ทั้งหมด
 const DATA = {
   isTestData: true,
+
+  // ลิงก์ Google Form วัดผลก่อน/หลังเล่น เว้นว่างไว้ = ไม่แสดงลิงก์
+  forms: { pre: '', post: '' },
+
+  // ปุ่ม "ลองด้วยข้อมูลตัวอย่าง" (ร่าง ให้ตรงกับ Persona ในเดค) cart = id ของ products
+  persona: { salary: 20000, rights: 'sso', hospital: 'private', company: 'basic', companyAmount: 0, savings: 8000,
+    cart: ['condo', 'food', 'travel', 'cafe'] },
 
   // ของในตะกร้า (รายเดือน) — ผู้ใช้แก้ราคาได้
   // icon = ชื่อไอคอน Lucide ที่มีใน sprite ของ index.html (ถ้าเพิ่มใหม่ ต้องเพิ่ม <symbol> ด้วย)
@@ -18,27 +28,50 @@ const DATA = {
     { id: 'parents', name: 'ให้พ่อแม่', icon: 'hand-heart', price: 3000 },
   ],
 
-  // ค่าขนส่ง = ความเสี่ยง (บิลก้อนเมื่อเกิดเรื่อง)
+  // ค่าขนส่ง = ความเสี่ยง (บิลก้อนเมื่อเกิดเรื่อง) คิดเป็นค่ารักษาที่ รพ.เอกชน
+  // often = เกิดบ่อย (ใช้จัดลำดับในหน้าสรุป) TODO แหล่งอ้างอิง: ยังไม่พบอัตราการเกิดแยกตามอายุ
   risks: [
-    { id: 'ipd', name: 'ป่วยนอนโรงพยาบาล', icon: 'hospital', cost: 80000, desc: 'เช่น ไข้เลือดออก ไส้ติ่งอักเสบ นอน รพ.เอกชน 3–5 วัน' },
-    { id: 'accident', name: 'อุบัติเหตุ', icon: 'bone', cost: 60000, desc: 'เช่น มอไซค์ล้ม กระดูกหัก ต้องผ่าตัด' },
-    { id: 'ci', name: 'โรคร้ายแรง', icon: 'ribbon', cost: 1000000, desc: 'เช่น มะเร็ง ต้องรักษาต่อเนื่องหลายปี' },
-    { id: 'income', name: 'ทุพพลภาพ / ขาดรายได้', icon: 'trending-down', cost: { salaryMonths: 12 }, desc: 'ทำงานไม่ได้ 1 ปี รายได้หายไปทั้งก้อน (คิด 12 เท่าของเงินเดือน)' },
+    // ค่าเฉลี่ยผู้ป่วยในต่อครั้งที่ รพ.เอกชน 54,936 บาท (สสช. ปี 2563): https://www.thecoverage.info/news/content/2699
+    { id: 'ipd', name: 'ป่วยนอนโรงพยาบาล', icon: 'hospital', cost: 55000, desc: 'เช่น ไข้เลือดออก ไส้ติ่งอักเสบ นอน รพ.เอกชน (ค่าเฉลี่ยต่อครั้งของ รพ.เอกชน)', often: true },
+    { id: 'accident', name: 'อุบัติเหตุ', icon: 'bone', cost: 60000, desc: 'เช่น มอไซค์ล้ม กระดูกหัก ต้องผ่าตัด', often: true }, // TODO แหล่งอ้างอิง: ประมาณการ ยังไม่พบค่าเฉลี่ยที่เป็นทางการ
+    { id: 'ci', name: 'โรคร้ายแรง', icon: 'ribbon', cost: 1000000, desc: 'เช่น มะเร็ง ต้องรักษาต่อเนื่องหลายปี', often: false },
+    // ค่ารักษามะเร็ง "เริ่มหลักแสน อาจถึงหลายล้านบาทต่อราย": https://www.chubb.com/th-th/articles/personal/cost-of-cancer-treatment.html
+    { id: 'income', name: 'ขาดรายได้', icon: 'trending-down', cost: { salaryMonths: 12 }, desc: 'ป่วยหนักหรือบาดเจ็บ ต้องหยุดงาน 1 ปี รายได้หายไปทั้งก้อน (คิด 12 เท่าของเงินเดือน)', often: false },
   ],
 
-  // ส่วนลด = สิ่งที่ช่วยจ่ายค่าขนส่ง  kind: sso | company | insurance
+  // ส่วนลด = สิ่งที่ช่วยจ่ายค่าขนส่ง  kind: rights | company | insurance
+  // rights = สิทธิรักษาหลัก (id ตรงกับคำตอบในหน้าแรก) ค่ารักษาที่ รพ.ตามสิทธิ = 'full'
+  // ถ้าผู้ใช้เลือก รพ.เอกชน ค่ารักษาไม่ได้เลย เหลือแค่ income
+  // ม.33 ขาดรายได้จากเจ็บป่วย: 50% ของค่าจ้าง ไม่เกิน 90 วัน/ครั้ง และ 180 วัน/ปี (= 6 เดือน)
+  //   https://www.sso.go.th/wpr/phrae/service/%E0%B8%81%E0%B8%AD%E0%B8%87%E0%B8%97%E0%B8%B8%E0%B8%99%E0%B8%9B%E0%B8%A3%E0%B8%B0%E0%B8%81%E0%B8%B1%E0%B8%99%E0%B8%AA%E0%B8%B1%E0%B8%87%E0%B8%84%E0%B8%A1_detail_detail_56_125_690/605_605
+  // เพดานค่าจ้าง 17,500 บาท ตั้งแต่ 1 ม.ค. 2569 (กฎกระทรวง ราชกิจจาฯ 11 ธ.ค. 2568): https://www.prachachat.net/sd-plus/sdplus-hr/news-1936370
+  // ทุพพลภาพรุนแรงได้ 50% ของค่าจ้างตลอดชีวิต แต่เกมคิดแค่กรณีป่วยหยุดงาน 1 ปี จึงใช้ 6 เดือน
   discounts: [
-    { id: 'sso', kind: 'sso', name: 'ประกันสังคม ม.33', icon: 'id-card', premium: 0,
-      covers: { ipd: 30000, accident: 30000, ci: 200000, income: { salaryMonths: 6 } } },
+    // law = ได้ตามกฎหมาย ไม่ต้องซื้อ ใช้ก่อนโค้ดอื่น
+    // พ.ร.บ.รถ จ่ายค่ารักษาเบื้องต้นไม่เกิน 30,000 บาท ไม่ต้องรอพิสูจน์ถูกผิด (ถ้าไม่ใช่ฝ่ายผิด ได้ถึง 80,000):
+    //   https://www.bangkokhospital.com/th/phuket/visit/compulsory-motor-insurance-bpk
+    { id: 'prb', kind: 'law', name: 'พ.ร.บ.รถ (ถ้าเป็นอุบัติเหตุจากรถ)', icon: 'id-card', premium: 0,
+      covers: { accident: 30000 } },
+    // ลาป่วยได้ค่าจ้างไม่เกิน 30 วันทำงานต่อปี (พ.ร.บ.คุ้มครองแรงงาน ม.32, ม.57) ประกันสังคมจ่ายต่อหลังจากนั้น
+    //   https://www.thaipost.net/public-relations-news/241238/
+    { id: 'sickpay', kind: 'law', rights: 'sso', employer: true, name: 'ค่าจ้างวันลาป่วย 30 วัน (นายจ้างจ่าย)', icon: 'building-2', premium: 0,
+      covers: { income: { salaryMonths: 1 } } },
+    { id: 'sso', kind: 'rights', name: 'ประกันสังคม ม.33', icon: 'id-card', premium: 0,
+      covers: { ipd: 'full', accident: 'full', ci: 'full', income: { wagePct: 0.5, wageCap: 17500, months: 6 } },
+      // รักษามะเร็งตามแนวทาง (Protocol) ฟรี แต่ยานอกบัญชียาหลักต้องจ่ายเอง: https://www.thairath.co.th/news/local/bangkok/2925901
+      notes: { ci: 'ยานอกบัญชียาหลักต้องจ่ายเอง' } },
+    // บัตรทองรักษามะเร็งฟรีที่หน่วยบริการที่มีศักยภาพ: https://www.pptvhd36.com/health/news/3095
+    { id: 'gold', kind: 'rights', name: 'บัตรทอง', icon: 'id-card', premium: 0,
+      covers: { ipd: 'full', accident: 'full', ci: 'full' }, notes: { ci: 'ยานอกบัญชียาหลักต้องจ่ายเอง' } },
     { id: 'company', kind: 'company', name: 'สวัสดิการบริษัท', icon: 'building-2', premium: 0,
-      covers: { ipd: 20000, accident: 20000 } }, // ค่า "แบบพื้นฐาน"; ถ้าผู้ใช้กรอกวงเงินเอง จะใช้วงเงินนั้นแทนทั้ง 2 ช่อง
-    { id: 'health', kind: 'insurance', name: 'ประกันสุขภาพ', icon: 'heart-pulse', premium: 1500,
-      covers: { ipd: 1000000, accident: 1000000 } },
-    { id: 'pa', kind: 'insurance', name: 'ประกันอุบัติเหตุ (PA)', icon: 'bandage', premium: 300,
-      covers: { accident: 100000 } },
-    { id: 'ciins', kind: 'insurance', name: 'ประกันโรคร้ายแรง (CI)', icon: 'ribbon', premium: 500,
-      covers: { ci: 500000 } },
+      covers: { ipd: 20000, accident: 20000 } }, // TODO แหล่งอ้างอิง; ค่า "มี แต่ไม่รู้วงเงิน"; ถ้าผู้ใช้กรอกวงเงินเอง จะใช้วงเงินนั้นแทนทั้ง 2 ช่อง
+    { id: 'health', kind: 'insurance', name: 'ประกันสุขภาพ', icon: 'heart-pulse', premium: 1300,
+      covers: { ipd: 1000000, accident: 1000000, ci: 1000000 } }, // เหมาจ่ายผู้ป่วยในจ่ายค่ารักษามะเร็งด้วย; เหมาจ่าย 1 ล้าน อายุ 21–25 ปีละ 13,700–17,200 บาท: https://aiaproduct.com/aia-health-happy/
+    { id: 'pa', kind: 'insurance', name: 'ประกันอุบัติเหตุ (PA)', icon: 'bandage', premium: 320,
+      covers: { accident: 100000 } }, // ค่ารักษา 100,000/ครั้ง ปีละ 3,790 บาท: https://www.kasikornbank.com/th/personal/insure/non-life/pages/pa.aspx
+    { id: 'ciins', kind: 'insurance', name: 'ประกันโรคร้ายแรง (CI)', icon: 'ribbon', premium: 670,
+      covers: { ci: 500000 } }, // เบี้ยเริ่ม 670 บาท/เดือน: https://www.kasikornbank.com/th/personal/Insure/life/Pages/cicashback.aspx
     { id: 'incomeins', kind: 'insurance', name: 'ประกันชดเชยรายได้', icon: 'briefcase', premium: 400,
-      covers: { income: { salaryMonths: 6 } } },
+      covers: { income: { salaryMonths: 6 } } }, // TODO แหล่งอ้างอิง
   ],
 };
