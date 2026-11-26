@@ -77,8 +77,7 @@ function focusKey(el) {
 
 function render() {
   const key = focusKey(document.activeElement), y = scrollY;
-  const banner = DATA.isTestData ? `<div class="test-banner">${ico('triangle-alert')}ตัวเลขทดสอบ ยังไม่ใช่ข้อมูลจริง</div>` : '';
-  app.innerHTML = banner + { profile: profileView, shop: shopView, checkout: checkoutView }[S.screen]();
+  app.innerHTML = { profile: profileView, shop: shopView, checkout: checkoutView }[S.screen]();
   scrollTo(0, y);
   if (key) app.querySelector(key)?.focus({ preventScroll: true });
   // live region อยู่นอก #app จึงไม่โดนแทนที่ ประกาศงบ/gap เมื่อเปลี่ยน
@@ -108,9 +107,9 @@ function profileView() {
         <label for="companyAmount">วงเงินค่ารักษาต่อปี (บาท)</label>
         <input id="companyAmount" name="companyAmount" type="number" min="0" inputmode="numeric" value="${S.companyAmount}">
       </div>
-      <button class="btn">เริ่มช้อป →</button>
     </form>
-  </section>`;
+  </section>
+  <div class="bottom"><div class="inner"><button class="btn" form="profile">เริ่มช้อป →</button></div></div>`;
 }
 
 function shopView() {
@@ -118,7 +117,7 @@ function shopView() {
   const c = calc(S);
   return `
   <header><h1>${ico('shopping-bag')}ProtectTheGap</h1><button data-go="profile">แก้ข้อมูล</button></header>
-  <section><h2>ของที่อยากได้เดือนนี้</h2><p class="hint">ราคาเป็นรายเดือน แก้ราคาได้ตอนชำระเงิน</p></section>
+  <section><h2>สิ่งที่ต้องจ่ายในเดือนนี้</h2><p class="hint">ราคาเป็นรายเดือน แก้ราคาได้ตอนชำระเงิน</p></section>
   <div class="grid">
     ${DATA.products.map(p => `
       <div class="card">

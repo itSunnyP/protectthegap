@@ -6,14 +6,14 @@ const DATA = {
   // ของในตะกร้า (รายเดือน) — ผู้ใช้แก้ราคาได้
   // icon = ชื่อไอคอน Lucide ที่มีใน sprite ของ index.html (ถ้าเพิ่มใหม่ ต้องเพิ่ม <symbol> ด้วย)
   products: [
-    { id: 'condo', name: 'ค่าเช่าคอนโดใกล้ BTS', icon: 'building-2', price: 8000 },
-    { id: 'food', name: 'ค่ากิน 3 มื้อ', icon: 'utensils', price: 6000 },
-    { id: 'travel', name: 'ค่าเดินทาง BTS / Grab', icon: 'train-front', price: 3000 },
-    { id: 'iphone', name: 'ผ่อนไอโฟนรุ่นใหม่ 0%', icon: 'smartphone', price: 4500 },
+    { id: 'condo', name: 'ค่าเช่า/ผ่อนที่พักอาศัย', icon: 'building-2', price: 8000 },
+    { id: 'food', name: 'ค่าอาหาร', icon: 'utensils', price: 6000 },
+    { id: 'travel', name: 'ค่าเดินทาง', icon: 'train-front', price: 3000 },
+    { id: 'iphone', name: 'ผ่อนมือถือ', icon: 'smartphone', price: 4500 },
     { id: 'credit', name: 'จ่ายบัตรเครดิต', icon: 'credit-card', price: 3000 },
-    { id: 'cafe', name: 'คาเฟ่ทุกวันทำงาน', icon: 'coffee', price: 2200 },
-    { id: 'stream', name: 'Netflix + Spotify', icon: 'clapperboard', price: 600 },
-    { id: 'japan', name: 'เก็บเงินเที่ยวญี่ปุ่น', icon: 'plane', price: 3000 },
+    { id: 'cafe', name: 'ค่ากาแฟ', icon: 'coffee', price: 2200 },
+    { id: 'stream', name: 'Online subscription', icon: 'clapperboard', price: 600 },
+    { id: 'japan', name: 'เก็บเงินเที่ยว', icon: 'plane', price: 3000 },
     { id: 'gym', name: 'ฟิตเนส', icon: 'dumbbell', price: 1500 },
     { id: 'parents', name: 'ให้พ่อแม่', icon: 'hand-heart', price: 3000 },
   ],
