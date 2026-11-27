@@ -27,7 +27,10 @@ const quitText = c => {
   return up.length ? up.join(' · ') : 'ยอดไม่เปลี่ยน สิทธิที่เหลือยังครอบคลุมเท่าเดิม';
 };
 const isIncome = r => r.id === 'income';
-const gapLabel = r => (isIncome(r) ? 'รายได้ที่หายไปใน 12 เดือน หลังหักเงินชดเชย' : 'ค่ารักษาที่ต้องจ่ายเองต่อเหตุการณ์');
+const gapLabel = r => (isIncome(r) ? `รายได้ที่หายไปใน ${r.months} เดือน หลังหักเงินชดเชยและเงินเก็บ` : 'ค่ารักษาที่ต้องจ่ายเองต่อเหตุการณ์');
+const pct = r => (r.cost ? Math.round((r.gap / r.cost) * 100) : 0);
+// เรื่องที่หนักที่สุด = gap มากที่สุด (แต่ละเรื่องเป็นคนละสถานการณ์ ไม่บวกรวม)
+const worstOf = c => c.risks.reduce((a, r) => (r.gap > a.gap ? r : a), c.risks[0]);
 // "มี แต่ไม่รู้วงเงิน": ไม่หักให้ แต่บอกยอดถ้าเบิกได้ตามวงเงินตัวอย่าง (null = ไม่เกี่ยว)
 const companyEx = DATA.discounts.find(d => d.id === 'company').covers;
 const unknownCo = r => (S.company === 'basic' && !S.quit && r.id in companyEx && r.gap > 0
@@ -40,9 +43,12 @@ function activeDiscounts(s) {
   return DATA.discounts.flatMap(d => {
     if (d.kind === 'rights') {
       if (d.id !== s.rights) return [];
-      if (s.hospital !== 'private') return [d];
-      // ไป รพ.เอกชนเอง สิทธิรักษาใช้ไม่ได้ เหลือแค่เงินชดเชยรายได้
-      return 'income' in d.covers ? [{ ...d, covers: { income: d.covers.income } }] : [];
+      // ลาออก: เงินทดแทนการขาดรายได้หายไป (ไม่มีค่าจ้างให้ขาด) เหลือสิทธิค่ารักษา 6 เดือน
+      const covers = { ...d.covers };
+      if (s.quit) delete covers.income;
+      // ไป รพ.นอกสิทธิ สิทธิรักษาใช้ไม่ได้ เหลือแค่เงินชดเชยรายได้
+      if (s.hospital === 'private') { for (const k of Object.keys(covers)) if (k !== 'income') delete covers[k]; }
+      return Object.keys(covers).length ? [{ ...d, covers }] : [];
     }
     // law = สิทธิตามกฎหมายที่ไม่ต้องซื้อ (rights = ใช้ได้เฉพาะสิทธินั้น, employer = หายเมื่อลาออก)
     if (d.kind === 'law') return (!d.rights || d.rights === s.rights) && !(d.employer && s.quit) && !(d.road && s.accident === 'home') ? [d] : [];
@@ -67,6 +73,9 @@ function calc(s) {
       const cut = d.covers[r.id] === 'full' ? left : Math.min(left, amount(d.covers[r.id], s.salary));
       if (cut > 0) { lines.push({ id: d.id, name: d.name, cut, note: d.notes?.[r.id] }); left -= cut; }
     }
+    // เงินเก็บหักเป็นอย่างสุดท้าย (สูตรโจทย์: ความเสียหาย − สิทธิ − สวัสดิการ − ประกัน − เงินสำรอง)
+    const own = Math.min(left, Math.max(0, +s.savings || 0));
+    if (own > 0) { lines.push({ id: 'savings', name: 'เงินเก็บของคุณ', cut: own }); left -= own; }
     const home = r.homeName && s.accident === 'home';
     return { ...r, name: home ? r.homeName : r.name, desc: home ? r.homeDesc : r.desc, cost, lines, gap: left };
   });
@@ -81,17 +90,22 @@ function calc(s) {
 
 // self-check ตรรกะคำนวณ
 (() => {
+  const g = (c, id) => c.risks.find(r => r.id === id).gap;
   const t = calc({ salary: 20000, rights: 'unsure', company: 'custom', companyAmount: 100000, cart: [{ price: 5000 }], ins: new Set() });
-  console.assert(t.risks.find(r => r.id === 'ipd').gap === 0, 'วงเงินบริษัทเกินค่าส่ง ต้องเหลือ gap 0 ไม่ติดลบ');
+  console.assert(g(t, 'ipd') === 0, 'วงเงินบริษัทเกินค่าส่ง ต้องเหลือ gap 0 ไม่ติดลบ');
   console.assert(t.budgetLeft === 15000, 'งบคงเหลือ = เงินเดือน - ตะกร้า');
-  const u = calc({ salary: 20000, rights: 'unsure', company: 'none', cart: [], ins: new Set(['incomeins']) });
-  console.assert(u.risks.find(r => r.id === 'income').gap === 120000 && u.premiums === 400, 'salaryMonths ต้องคูณเงินเดือน');
+  const u = calc({ salary: 20000, rights: 'unsure', company: 'none', cart: [], ins: new Set(['hb']) });
+  console.assert(g(u, 'income') === 60000 - 4000 && u.premiums === 125, 'ชดเชยรายวันจ่ายแค่วันนอน รพ.');
   const v = calc({ salary: 20000, rights: 'sso', hospital: 'rights', company: 'none', cart: [], ins: new Set() });
-  console.assert(v.risks.find(r => r.id === 'ci').gap === 0 && v.risks.find(r => r.id === 'income').gap === 240000 - 20000 - 52500, 'รพ.ตามสิทธิ: ค่ารักษาครบ, ขาดรายได้ = 50% × min(เงินเดือน, เพดาน) × เดือน');
+  console.assert(g(v, 'ci') === 0 && g(v, 'income') === 60000 - 20000 - 17500, 'รพ.ตามสิทธิ: ค่ารักษาครบ, ขาดรายได้ = 3 เดือน − นายจ้าง 1 เดือน − 50% × min(เงินเดือน, เพดาน) × 2');
   const w = calc({ salary: 20000, rights: 'sso', hospital: 'private', company: 'none', cart: [], ins: new Set() });
+  console.assert(g(w, 'ipd') === 59000 && g(w, 'income') === 22500, 'รพ.นอกสิทธิ: ประกันสังคมเหลือแค่ชดเชยรายได้');
   const x = calc({ salary: 20000, rights: 'unsure', company: 'basic', accident: 'home', cart: [], ins: new Set() });
-  console.assert(x.risks.find(r => r.id === 'ipd').gap === 55000 && x.risks.find(r => r.id === 'accident').gap === 60000, 'ไม่รู้วงเงินบริษัทไม่หัก, ล้มที่บ้านไม่มี พ.ร.บ.');
-  console.assert(w.risks.find(r => r.id === 'ipd').gap === 55000 && w.risks.find(r => r.id === 'income').gap === 240000 - 20000 - 52500, 'รพ.เอกชน: ประกันสังคมเหลือแค่ชดเชยรายได้');
+  console.assert(g(x, 'ipd') === 59000 && g(x, 'accident') === 60000, 'ไม่รู้วงเงินบริษัทไม่หัก, ล้มที่บ้านไม่มี พ.ร.บ.');
+  const q = calc({ salary: 20000, rights: 'sso', hospital: 'rights', company: 'none', quit: true, cart: [], ins: new Set() });
+  console.assert(g(q, 'ipd') === 0 && g(q, 'income') === 60000, 'ลาออก: ค่ารักษายังได้ แต่ไม่มีค่าจ้างวันลาป่วยและเงินทดแทน');
+  const sv = calc({ salary: 20000, rights: 'unsure', company: 'none', savings: 50000, cart: [], ins: new Set() });
+  console.assert(g(sv, 'ci') === 950000 && g(sv, 'ipd') === 9000, 'เงินเก็บหักทุกสถานการณ์แยกกัน');
 })();
 
 const app = document.getElementById('app');
@@ -122,7 +136,7 @@ function render() {
   if (S.screen !== 'profile') {
     const c = calc(S);
     document.getElementById('status').textContent =
-      `งบคงเหลือ ${baht(c.budgetLeft)}` + (S.screen === 'checkout' ? ` · จ่ายเองรวม ถ้าเกิดทุกเรื่อง ${baht(c.risks.reduce((t, r) => t + r.gap, 0))}` : '');
+      `งบคงเหลือ ${baht(c.budgetLeft)}` + (S.screen === 'checkout' ? ` · เรื่องที่หนักที่สุด ${worstOf(c).name} จ่ายเอง ${baht(worstOf(c).gap)}` : '');
   }
 }
 
@@ -130,13 +144,14 @@ function introView() {
   return `
   <div class="intro">
     <div class="intro-body">
-      <p class="intro-brand">${ico('shopping-bag')}ProtectTheGap</p>
+      <p class="intro-brand">${ico('shopping-cart')}GapCart</p>
       <h1>ถ้าพรุ่งนี้ป่วยหรือเกิดอุบัติเหตุ คุณจ่ายไหวไหม?</h1>
       <p>ทดลองใช้เงินเดือนแล้วดูว่าประกันสังคมกับสวัสดิการบริษัทช่วยได้แค่ไหน ส่วนที่เหลือคุณต้องจ่ายเองเท่าไหร่</p>
     </div>
     <div class="intro-foot">
       <button class="btn" data-go="profile">เริ่มเลย</button>
       <p>ใช้เวลา 3 นาที · ไม่ต้องสมัคร · ไม่ขายประกัน</p>
+      <p>ตัวเลขที่กรอกคำนวณบนเครื่องของคุณเท่านั้น ไม่ถูกส่งหรือเก็บไว้ที่ไหน</p>
       ${DATA.forms.pre ? `<p><a href="${esc(DATA.forms.pre)}" target="_blank" rel="noopener">ตอบแบบสอบถามก่อนเริ่ม (1 นาที)</a></p>` : ''}
     </div>
   </div>`;
@@ -146,7 +161,7 @@ function profileView() {
   const radio = (name, val, text) =>
     `<label><input type="radio" name="${name}" value="${val}" required ${String(S[name]) === val ? 'checked' : ''}>${text}</label>`;
   return `
-  <header><h1>${ico('shopping-bag')}ProtectTheGap</h1></header>
+  <header><h1>${ico('shopping-cart')}GapCart</h1></header>
   <section>
     <h2 style="display:block">เงินเดือนแรกมาแล้ว!<br>มาดูกันว่าถ้าเจ็บป่วย คุณพร้อมแค่ไหน</h2>
     <p class="hint">กรอก 5 ข้อ ใช้เวลาไม่ถึง 30 วินาที</p>
@@ -175,7 +190,7 @@ function shopView() {
   const inCart = id => S.cart.some(i => i.id === id);
   const c = calc(S);
   return `
-  <header><h1>${ico('shopping-bag')}ProtectTheGap</h1><button data-go="profile">แก้ข้อมูล</button></header>
+  <header><h1>${ico('shopping-cart')}GapCart</h1><button data-go="profile">แก้ข้อมูล</button></header>
   <section><h2>สิ่งที่ต้องจ่ายในเดือนนี้</h2><p class="hint">ราคาเป็นรายเดือน แก้ราคาได้ในหน้าถัดไป</p></section>
   <div class="grid">
     ${DATA.products.map(p => `
@@ -208,11 +223,13 @@ function budgetBar(c) {
 }
 
 function gapBar(c) {
-  const gap = c.risks.reduce((t, r) => t + r.gap, 0), cost = c.risks.reduce((t, r) => t + r.cost, 0);
-  return `<div class="bar ${gap ? 'bad' : ''}">
-    <div class="lbl"><span>${ico('heart-crack')}จ่ายเองรวม ถ้าเกิดทุกเรื่อง</span><b class="money">${baht(gap)}</b></div>
-    <div class="track"><div class="fill" style="width:${cost ? (gap / cost) * 100 : 0}%"></div></div></div>`;
+  const w = worstOf(c);
+  return `<div class="bar ${w.gap ? 'bad' : ''}">
+    <div class="lbl"><span>${ico('heart-crack')}หนักที่สุด: ${w.name}</span><b class="money">${baht(w.gap)} (${pct(w)}%)</b></div>
+    <div class="track"><div class="fill" style="width:${pct(w)}%"></div></div></div>`;
 }
+
+const lineHtml = l => `<div class="line"><span>${ico(l.id === 'savings' ? 'wallet' : 'ticket')}${l.name}${l.note ? `<small>${l.note}</small>` : ''}</span><span class="money">−${baht(l.cut)}</span></div>`;
 
 function checkoutView() {
   const c = calc(S);
@@ -243,12 +260,14 @@ function checkoutView() {
       return `
       <div class="risk">
         <div class="top">${ico(r.icon)}<span>${r.name}</span><span class="money">${baht(r.cost)}</span></div>
-        <details><summary>${ico('info')}เกิดอะไรขึ้น</summary>${r.desc}</details>
+        <p class="prob">โอกาสเกิด: ${r.prob}</p>
+        <details><summary>${ico('info')}เกิดอะไรขึ้น</summary>${r.desc}<small>ที่มาค่าความเสียหาย: ${r.src}</small></details>
         ${r.id === 'accident' ? `<button class="swap" data-accident>${S.accident === 'home' ? 'ถ้าเป็นมอเตอร์ไซค์ล้มแทน' : 'ถ้าล้มที่บ้านแทน'}</button>` : ''}
-        ${r.lines.map(l => `<div class="line"><span>${ico('ticket')}${l.name}${l.note ? `<small>${l.note}</small>` : ''}</span><span class="money">−${baht(l.cut)}</span></div>`).join('')}
+        ${r.lines.filter(l => l.id !== 'savings').map(lineHtml).join('')}
         ${u ? `<div class="line unknown"><span>${ico('ticket')}สวัสดิการบริษัท<small>ยังไม่ทราบวงเงิน ถ้าเบิกได้ ${baht(u.amount)} จะเหลือ ${baht(u.left)} ถ้าเบิกไม่ได้ เหลือ ${baht(r.gap)}</small></span><span class="money">?</span></div>` : ''}
+        ${r.lines.filter(l => l.id === 'savings').map(lineHtml).join('')}
         <div class="own ${r.gap > 0 ? 'bad' : 'green'}"><span>${r.gap > 0 ? (u ? 'ยังคำนวณยอดของคุณไม่ได้' : gapLabel(r)) : ico('check') + ' ครอบคลุมแล้ว'}</span>
-          <span class="money">${u ? `${baht(u.left)}–${baht(r.gap)}` : baht(r.gap)}</span></div>
+          <span class="money">${u ? `${baht(u.left)}–${baht(r.gap)}` : `${baht(r.gap)}${r.gap ? ` (${pct(r)}%)` : ''}`}</span></div>
       </div>`;
     }).join('')}
     ${S.rights === 'sso' || S.rights === 'gold' ? `<p class="hint" style="margin-bottom:6px">ลองเปลี่ยนสถานการณ์: ถ้าป่วยแล้วไปรักษาที่</p>
@@ -264,7 +283,7 @@ function checkoutView() {
         <div class="grow">${d.name}<small>ช่วย: ${coversText(d)}</small></div><span class="free">${ico('check')}ใช้แล้ว</span></div>`).join('') || '<p class="hint">ยังไม่มีสิทธิที่ใช้ได้</p>'}
     ${S.company === 'basic' || S.company === 'custom' ? `
     <div class="voucher">${ico('briefcase')}
-      <div class="grow">ถ้าลาออกเดือนหน้า<small>${!S.quit ? 'สวัสดิการบริษัทและค่าจ้างวันลาป่วยหายไปทันที แต่ประกันสังคมยังคุ้มครองต่ออีก 6 เดือน' : quitText(c)}</small></div>
+      <div class="grow">ถ้าลาออกเดือนหน้า<small>${!S.quit ? 'สวัสดิการบริษัท ค่าจ้างวันลาป่วย และเงินทดแทนรายได้หายไปทันที ประกันสังคมยังคุ้มครองค่ารักษาต่ออีก 6 เดือน' : quitText(c)}</small></div>
       <button data-quit class="${S.quit ? 'on' : ''}" aria-pressed="${S.quit}">${S.quit ? ico('check') + 'ลาออกแล้ว' : 'ลองดู'}</button></div>` : ''}
   </section>
 
@@ -280,10 +299,10 @@ function checkoutView() {
 
   <section>
     <h2>${ico('heart-pulse')}ลองเพิ่มความคุ้มครอง</h2>
-    <p class="hint">ประกันต้องจ่ายเบี้ยทุกเดือน และจะบวกเข้ายอดรายเดือน ราคาเป็นตัวอย่างสำหรับอายุ 21–25 ปี</p>
+    <p class="hint">ประกันต้องจ่ายเบี้ยทุกเดือน และจะบวกเข้ายอดรายเดือน ราคาเป็นช่วงราคาตลาดสำหรับอายุประมาณ 25 ปี ไม่ใช่แผนของบริษัทใด</p>
     ${insurance.map(d => `
       <div class="voucher">${ico(d.icon)}
-        <div class="grow">${d.name}<small>ช่วย: ${coversText(d)} · ${baht(d.premium)}/เดือน</small></div>
+        <div class="grow">${d.name}<small>ช่วย: ${coversText(d)} · ${baht(d.premium)}/เดือน</small>${d.tip ? `<small class="tip">รู้ไว้: ${d.tip}</small>` : ''}</div>
         <button data-ins="${d.id}" class="${S.ins.has(d.id) ? 'on' : ''}" aria-pressed="${S.ins.has(d.id)}">${S.ins.has(d.id) ? ico('check') + 'เพิ่มแล้ว' : 'ลองเพิ่ม'}</button>
       </div>`).join('')}
   </section>
@@ -304,11 +323,15 @@ function checkoutView() {
 const sourcesBtn = '<button type="button" class="btn ghost" data-sources>ที่มาของตัวเลข</button>';
 function showSources() {
   const dlg = document.getElementById('sources');
+  const groups = [...new Set(DATA.sources.map(x => x.group))];
+  const ref = x => (x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(new URL(x.url).hostname.replace('www.', ''))}</a>`
+    : `<span class="muted">${x.market ? 'ช่วงราคาจากเอกสารเผยแพร่หลายบริษัท ไม่ระบุแบรนด์ (รายการเต็มอยู่ในภาคผนวกของสไลด์)' : 'ไม่มีแหล่งอ้างอิง'}</span>`);
   dlg.innerHTML = `
    <div class="sum-body">
     <h2 id="srcTitle">ที่มาของตัวเลข</h2>
-    <ul class="src">${DATA.sources.map(x => `<li><b>${x.label}</b><small>${x.detail}</small>
-      ${x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(new URL(x.url).hostname.replace('www.', ''))}</a>` : '<span class="muted">ไม่มีแหล่งอ้างอิง</span>'}</li>`).join('')}</ul>
+    <p class="hint">ต้นแบบเพื่อการศึกษา ตรวจแหล่งล่าสุด พ.ย. 2569 · "ปีข้อมูล" คือปีที่เก็บตัวเลข ไม่ใช่ปีที่เผยแพร่</p>
+    ${groups.map(gr => `<h3 class="src-h">${gr}</h3><ul class="src">${DATA.sources.filter(x => x.group === gr).map(x => `<li><b>${x.label}</b>
+      <small>${x.detail} · ปีข้อมูล ${x.year}</small>${x.note ? `<small class="lim">ข้อจำกัด: ${x.note}</small>` : ''}${ref(x)}</li>`).join('')}</ul>`).join('')}
    </div>
    <div class="sum-foot"><button class="btn" data-close>ปิด</button></div>`;
   dlg.showModal();
@@ -317,6 +340,20 @@ document.getElementById('sources').addEventListener('click', e => { if (e.target
 
 const scenarioNote = () => `<p class="scenario">${ico('info')}<span>ตัวเลขบางส่วนเป็นค่าประมาณ ดูที่มาได้ที่ปุ่ม "ที่มาของตัวเลข" ด้านล่าง</span></p>`;
 
+// คำแนะนำในหน้าสรุป: เรียงสิ่งที่ทำได้ฟรีก่อน แล้วค่อยพูดถึงประกัน (ไม่ระบุผลิตภัณฑ์)
+function advice(c) {
+  const out = [];
+  if (S.rights === 'unsure') out.push('เช็กสิทธิรักษาของตัวเอง: ประกันสังคมโทร 1506 · บัตรทองโทร 1330 (ฟรี)');
+  if (S.rights !== 'unsure' && S.hospital === 'private') out.push('เช็กว่าโรงพยาบาลตามสิทธิของคุณคือที่ไหน ถ้ารักษาที่นั่น ค่ารักษาส่วนใหญ่ไม่ต้องจ่ายเอง (ฟรี)');
+  if (S.company === 'basic' || S.company === 'unsure') out.push('ถาม HR 3 ข้อ: วงเงินผู้ป่วยในต่อปี · เพดานค่าห้องต่อคืน · ลาออกแล้วคุ้มครองถึงวันไหน (ฟรี)');
+  const spend = c.spend;
+  if (spend && (S.savings || 0) < 3 * spend) out.push(`ตั้งเป้าเงินสำรอง 3–6 เดือนของรายจ่าย = ${baht(3 * spend)}–${baht(6 * spend)} ตอนนี้มี ${baht(S.savings || 0)}`);
+  if (S.rights === 'sso') out.push('ก่อนลาออก: สวัสดิการบริษัทหยุดทันที ประกันสังคมคุ้มครองค่ารักษาต่อ 6 เดือน ถ้าจะคงสิทธิ สมัคร ม.39 ภายใน 6 เดือน (432 บาท/เดือน)');
+  const w = worstOf(c);
+  if (w.gap > 0) out.push(`ถ้าอยากลด "${w.name}" ลองเทียบในหน้าตะกร้าว่าความคุ้มครองประเภทไหนช่วยได้ ก่อนซื้อจริงให้อ่านเงื่อนไข ระยะรอคอย และข้อยกเว้น`);
+  return out;
+}
+
 // view 'base' = สิทธิที่มีอยู่แล้ว, 'ins' = สิทธิเดิม + ประกันที่ลองเพิ่ม (ปุ่มเปรียบเทียบสลับ)
 function showSummary(view = 'base') {
   const base = calc({ ...S, ins: new Set() });
@@ -324,7 +361,7 @@ function showSummary(view = 'base') {
   const sm = savingsMonths(c);
   // ตัวเลขหลัก = ยอดที่สิทธิ/ประกันช่วยจ่าย บรรทัดเล็กสีแดง = ส่วนที่ยังเหลือเอง
   const cell = r => `<td class="money"><b class="${r.cost - r.gap ? 'green' : 'muted'}">${r.cost - r.gap ? '−' : ''}${baht(r.cost - r.gap)}</b>
-    <small class="${r.gap ? 'red' : 'green'}">${r.gap ? 'จ่ายเอง ' + baht(r.gap) : 'ครอบคลุมทั้งหมด'}</small></td>`;
+    <small class="${r.gap ? 'red' : 'green'}">${r.gap ? `จ่ายเอง ${baht(r.gap)} (${pct(r)}%)` : 'ครอบคลุมทั้งหมด'}</small></td>`;
   const tab = (v, text) => `<button class="${view === v ? 'on' : ''}" aria-pressed="${view === v}" data-view="${v}" ${v === 'ins' && !S.ins.size ? 'disabled' : ''}>${text}</button>`;
   const dlg = document.getElementById('summary');
   dlg.innerHTML = `
@@ -332,18 +369,24 @@ function showSummary(view = 'base') {
     <h2 id="sumTitle" tabindex="-1">ผลจำลอง</h2>
     <div class="seg">${tab('base', 'สิทธิที่มีอยู่แล้ว')}${tab('ins', '+ ประกันที่ลองเพิ่ม')}</div>
     ${S.ins.size ? '' : '<p class="hint">ยังไม่ได้ลองเพิ่มความคุ้มครอง กลับไปที่ตะกร้าเพื่อลองเพิ่มแล้วเทียบได้</p>'}
-    <p class="hint">สีเขียว = เงินที่ไม่ต้องจ่ายเอง</p>
+    ${(() => { const w = worstOf(c); return w.gap
+      ? `<div class="headline"><small>เรื่องที่หนักที่สุดสำหรับคุณ</small><b>${w.name}</b><span class="money red">จ่ายเอง ${baht(w.gap)}</span><small>${pct(w)}% ของความเสียหาย ${baht(w.cost)} · เท่ากับเงินเดือน ${fmtMonths(w.gap / S.salary)} เดือน</small></div>`
+      : `<div class="headline"><b>ทุกเรื่องครอบคลุมแล้ว</b></div>`; })()}
+    <p class="hint">แต่ละเรื่องเป็นคนละสถานการณ์ ไม่บวกรวมกัน · สีเขียว = เงินที่ไม่ต้องจ่ายเอง</p>
     <table class="cmp">
       <tbody>
       ${c.risks.map((r, i) => {
         const u = unknownCo(r);
-        return `<tr><th>${r.name}<small>${isIncome(r) ? 'รายได้ที่หายไป 12 เดือน' : 'บิลค่ารักษา'} ${baht(r.cost)}${r.id === 'ci' ? r.lines.filter(l => l.note).map(l => ' · ' + l.note).join('') : ''}${u ? ` · ไม่ทราบวงเงินบริษัท ถ้าเบิกได้ ${baht(u.amount)} จะเหลือ ${baht(u.left)}` : ''}</small></th>
+        return `<tr><th>${r.name}<small>${isIncome(r) ? `รายได้ที่หายไป ${r.months} เดือน` : 'บิลค่ารักษา'} ${baht(r.cost)}${r.id === 'ci' ? r.lines.filter(l => l.note).map(l => ' · ' + l.note).join('') : ''}${u ? ` · ไม่ทราบวงเงินบริษัท ถ้าเบิกได้ ${baht(u.amount)} จะเหลือ ${baht(u.left)}` : ''}</small></th>
           ${cell(r)}</tr>`;
       }).join('')}
-      <tr><th>ต้องออกเงินเอง</th><td class="money"><b class="red">${baht(c.risks.reduce((t, r) => t + r.gap, 0))}</b></td></tr>
       </tbody>
     </table>
     ${base.spend ? `<p>ถ้ารายได้หาย เงินเก็บของคุณจะพอช่วยคุณได้ <b class="money ${sm < 3 ? 'red' : 'green'}">${fmtMonths(sm)} เดือน</b></p>` : ''}
+    <h3 class="src-h">รู้ไว้ก่อนเลือก</h3>
+    <ul class="advice facts">${DATA.facts.map(f => `<li>${f}</li>`).join('')}</ul>
+    <h3 class="src-h">ทำอะไรก่อนดี (เริ่มจากสิ่งที่ฟรี)</h3>
+    <ol class="advice">${advice(c).map(a => `<li>${a}</li>`).join('')}</ol>
     ${DATA.forms.post ? `<a class="btn ghost" href="${esc(DATA.forms.post)}" target="_blank" rel="noopener">ตอบแบบสอบถามหลังเล่น (1 นาที)</a>` : ''}
     ${scenarioNote()}
     ${sourcesBtn}

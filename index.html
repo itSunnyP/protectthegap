@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ProtectTheGap — ช้อปให้สุด แต่อย่าลืมค่าความเสี่ยง</title>
+<title>GapCart — ช้อปให้สุด แต่อย่าลืมค่าความเสี่ยง</title>
 <style>
   @font-face { font-family:Anuphan; font-weight:400 700; font-display:swap; src:url(fonts/anuphan-thai.woff2) format('woff2'); unicode-range:U+02D7,U+0303,U+0331,U+0E01-0E5B,U+200C-200D,U+25CC; }
   @font-face { font-family:Anuphan; font-weight:400 700; font-display:swap; src:url(fonts/anuphan-latin.woff2) format('woff2'); unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2212; }
@@ -113,6 +113,19 @@
   .cmp small.red { color:var(--red); } .cmp small.green { color:var(--main-dark); }
   .risk .swap { margin:0 0 4px 28px; padding:4px 10px; min-height:32px; border:1px solid var(--main); border-radius:999px; background:#fff; color:var(--main-dark); font-size:13px; cursor:pointer; }
   .risk .line.unknown { color:var(--muted); }
+  .risk .prob { margin:2px 0 0 28px; font-size:13px; color:var(--muted); }
+  .risk details small { display:block; font-size:12px; margin-top:4px; }
+  .headline { border:1px solid var(--line); border-radius:8px; padding:12px; margin:12px 0; display:grid; gap:2px; }
+  .headline b { font-size:18px; }
+  .headline .money { font-size:22px; font-weight:700; }
+  .headline small { font-size:13px; color:var(--muted); }
+  .red { color:var(--red); }
+  .src-h { font-size:15px; margin:16px 0 4px; }
+  .src small.lim { color:#8a5a00; }
+  .advice { padding-left:20px; margin:0 0 12px; font-size:14px; line-height:1.6; }
+  .advice li { margin-bottom:6px; }
+  .voucher small.tip { color:#8a5a00; }
+  .facts { padding:10px 12px 10px 28px; border-radius:8px; background:#fff6dc; color:#5c4a12; }
   .voucher input[type=number] { width:110px; padding:8px; font-size:15px; text-align:right; }
   .sum-foot { padding:10px 16px calc(12px + env(safe-area-inset-bottom)); box-shadow:0 -4px 16px rgba(29,35,39,.08); }
   .sum-foot .btn { margin-top:0; }
