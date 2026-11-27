@@ -26,8 +26,8 @@ Self-serve via a shared link, mobile first, no account. One run takes a few minu
 
 - Plain HTML/CSS/JS, no framework, no backend, no login, hosted on GitHub Pages.
 - Thai only.
-- All numbers live in `data.js`; risk costs, social security rights, company defaults and premiums are still placeholder test values until the owner supplies real ones (`isTestData`).
-- Generic insurance types only: no insurer brands, plans or prices from real products.
+- All numbers live in `data.js`, each with a source and data year shown in the "ที่มาของตัวเลข" popup (checked Nov 2026). Values without a source (accident cost, example company limit, the 3-month income scenario) are labelled as team estimates in the app.
+- Generic insurance types only: premiums are market ranges from several published brochures; no insurer brand or plan is named in the app (full references live in the slide appendix).
 - No call to action to buy, no share image, no win condition.
 
 ## Brand Commitments
@@ -37,7 +37,7 @@ Self-serve via a shared link, mobile first, no account. One run takes a few minu
 
 ## Evidence on Hand
 
-No testimonials, statistics sources, partners or real figures yet. Do not invent any.
+Sourced figures: inpatient cost (MOPH 2024 report, table 32), hospitalisation and road-injury rates (NSO 2023, ThaiRSC 2024), social security and labour-law rights (2026). No testimonials or partners. Do not invent any.
 
 ## Product Principles
 
